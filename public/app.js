@@ -1,0 +1,297 @@
+import { steps, fields, fieldLabel, validEmail } from './schema.js';
+
+const byId = id => document.getElementById(id);
+const form = byId('profile');
+const answerKeys = new Set(fields.map(field => field.key));
+const lastStep = steps.length - 1;
+const answers = {};
+let current = 0;
+let mode = 'loading';
+let busy = false;
+const money = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
+const month = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const byPrice = (a, b) => a.minPrice - b.minPrice;
+const planOrders = [
+  { label: 'Precio más bajo', hint: 'De menor a mayor tarifa de referencia.', compare: byPrice },
+  {
+    label: 'Calidad-precio',
+    hint: 'Más extras informados por cada $100.000 de la tarifa de referencia más baja.',
+    compare: (a, b) => b.extras.length * a.minPrice - a.extras.length * b.minPrice || byPrice(a, b)
+  },
+  {
+    label: 'Mayor cantidad de extras',
+    hint: 'De mayor a menor cantidad de extras informados en el catálogo.',
+    compare: (a, b) => b.extras.length - a.extras.length || byPrice(a, b)
+  }
+];
+
+async function api(data) {
+  const response = await fetch('/api/consulta', data ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+  } : { cache: 'no-store' });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(body.error || 'No pudimos completar la consulta.');
+    error.status = response.status;
+    error.body = body;
+    throw error;
+  }
+  return body;
+}
+
+function errorMessage(message) {
+  byId('form-error').textContent = message;
+  byId('form-error').hidden = !message;
+}
+
+function fieldControl(field) {
+  const label = document.createElement('label');
+  label.textContent = field.label;
+  const control = document.createElement(field.options ? 'select' : 'input');
+  control.name = field.key;
+  control.required = !field.optional;
+  if (field.options) {
+    control.add(new Option('Seleccioná una opción', ''));
+    field.options.forEach(([value, label = value]) => control.add(new Option(label, value)));
+  } else {
+    control.type = 'number';
+    control.inputMode = field.decimal ? 'decimal' : 'numeric';
+    control.min = field.min;
+    if (field.max !== undefined) control.max = field.max;
+    control.step = field.decimal ? 'any' : '1';
+    control.placeholder = field.hint;
+  }
+  control.value = answers[field.key] ?? '';
+  label.append(control);
+  return label;
+}
+
+function syncConsent() {
+  byId('consent').required = byId('email').value.trim() !== '';
+}
+
+function render(focus = false) {
+  const step = steps[current];
+  byId('step-count').textContent = 'PASO ' + (current + 1) + ' DE ' + steps.length;
+  byId('step-heading').textContent = step.title;
+  byId('step-desc').textContent = step.description;
+  byId('fields').replaceChildren(...step.fields.map(fieldControl));
+  byId('contact').hidden = current !== lastStep;
+  syncConsent();
+  byId('back').hidden = current === 0;
+  byId('next').textContent = current < lastStep ? 'Continuar' : mode === 'demo' ? 'Ver resultado de ejemplo' : 'Ver mis planes';
+  byId('mode-note').hidden = mode !== 'demo';
+  byId('mode-note').textContent = 'Vista de prueba: el servicio no está conectado y el resultado es un ejemplo.';
+  document.querySelectorAll('#steps li').forEach((item, index) => {
+    if (index === current) item.setAttribute('aria-current', 'step'); else item.removeAttribute('aria-current');
+    item.classList.toggle('done', index < current);
+  });
+  document.querySelectorAll('.segments i').forEach((item, index) => item.classList.toggle('active', index <= current));
+  errorMessage('');
+  if (focus) focusHeading('step-heading');
+}
+
+function actionButton(title, callback, secondary = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = secondary ? 'text-button' : 'button';
+  button.textContent = title;
+  button.addEventListener('click', callback);
+  return button;
+}
+
+function showResult(label, title, body, actions, focus = true) {
+  form.hidden = true;
+  byId('result').hidden = false;
+  byId('result-label').textContent = label;
+  byId('result-label').hidden = !label;
+  byId('result-title').textContent = title;
+  byId('result-body').textContent = body;
+  byId('result-body').hidden = !body;
+  byId('recommended-plans').replaceChildren();
+  byId('result-actions').replaceChildren(...actions);
+  document.querySelectorAll('#steps li').forEach(item => {
+    item.removeAttribute('aria-current');
+    item.classList.add('done');
+  });
+  if (focus) focusHeading('result-title');
+}
+
+function focusHeading(id) {
+  const heading = byId(id);
+  heading.focus({ preventScroll: true });
+  const bounds = heading.getBoundingClientRect();
+  if (bounds.top < 16 || bounds.bottom > window.innerHeight * 0.7) {
+    heading.scrollIntoView({ block: 'start' });
+  }
+}
+
+function showForm(step) {
+  current = step;
+  form.hidden = false;
+  byId('result').hidden = true;
+  render(true);
+}
+
+function restart() {
+  for (const key of Object.keys(answers)) delete answers[key];
+  byId('email').value = '';
+  byId('consent').checked = false;
+  showForm(0);
+}
+
+function node(tag, content, className) {
+  const element = document.createElement(tag);
+  if (content) element.textContent = content;
+  if (className) element.className = className;
+  return element;
+}
+
+function planCard(plan) {
+  const item = node('li', '', 'plan-card');
+  const price = money.format(plan.minPrice);
+  item.append(
+    node('p', plan.provider, 'plan-provider'),
+    node('h5', plan.name),
+    node('p', price + (plan.maxPrice > plan.minPrice ? ' a ' + money.format(plan.maxPrice) : ''), 'plan-price')
+  );
+  if (plan.copay) item.append(node('p', 'Puede incluir copagos', 'plan-detail'));
+  if (plan.extras.length) {
+    const detail = node('details', '', 'plan-extras');
+    const list = node('ul');
+    list.append(...plan.extras.map(extra => node('li', extra)));
+    detail.append(node('summary', plan.extras.length + (plan.extras.length === 1 ? ' extra informado' : ' extras informados')), list);
+    item.append(detail);
+  } else {
+    item.append(node('p', 'Sin extras informados', 'plan-detail plan-extras-empty'));
+  }
+  return item;
+}
+
+function planList(options) {
+  const orderLabel = node('label', 'Ordenar por');
+  const order = node('select');
+  const hint = node('p', '', 'plan-detail');
+  hint.setAttribute('role', 'status');
+  const controls = node('div', '', 'plan-sort');
+  const list = node('ul', '', 'plan-grid');
+  let expanded = false;
+  order.append(...planOrders.map(({ label }, index) => new Option(label, index)));
+  orderLabel.append(order);
+  controls.append(orderLabel, hint);
+
+  const more = actionButton('Ver ' + (options.length - 6) + ' más', () => {
+    expanded = true;
+    update();
+    const firstNewCard = list.children[6];
+    firstNewCard.tabIndex = -1;
+    firstNewCard.focus();
+  }, true);
+
+  function update() {
+    const { compare, hint: explanation } = planOrders[Number(order.value)];
+    const sorted = [...options].sort(compare);
+    list.replaceChildren(...(expanded ? sorted : sorted.slice(0, 6)).map(planCard));
+    more.hidden = expanded || options.length <= 6;
+    hint.textContent = explanation;
+  }
+
+  order.addEventListener('change', update);
+  update();
+  return [controls, list, more];
+}
+
+function showRecommendations({ recommendations, location }) {
+  if (!recommendations) return;
+  const section = byId('recommended-plans');
+  if (recommendations.state !== 'available' && recommendations.state !== 'empty') {
+    section.append(node('p', 'No pudimos buscar planes para esta consulta. Iniciá otra para volver a intentar.'));
+    return;
+  }
+  if (recommendations.state === 'empty') {
+    section.append(node('p', 'No encontramos planes recomendados para tu perfil' + (location ? ' en ' + location : '') + '.'));
+  } else {
+    const { options, age } = recommendations;
+    section.append(node('p', [location, age + ' años', options.length + (options.length === 1 ? ' plan' : ' planes')].filter(Boolean).join(' · ')));
+    section.append(...planList(options));
+  }
+  const period = String(recommendations.period);
+  const reference = node('p', 'Valores de referencia para contratación directa, ' + month.format(new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(4)) - 1, 1))) + '. ', 'plan-source');
+  const source = node('a', 'Consultar tarifas actualizadas');
+  source.href = 'https://www.argentina.gob.ar/node/470521';
+  reference.append(source);
+  section.append(reference);
+}
+
+function showWaiting() {
+  showResult('PROCESANDO', 'Calculando tu orientación', 'Estamos analizando tus respuestas. Tarda unos segundos.', []);
+  byId('result').setAttribute('aria-busy', 'true');
+}
+
+function showInvalid(invalidFields) {
+  const detail = invalidFields.length ? 'No pudimos procesar: ' + invalidFields.map(fieldLabel).join(', ') + '.' : 'Hay datos que no pudimos procesar.';
+  showResult('REVISIÓN DEL FORMULARIO', 'Revisá tus respuestas', detail,
+    [actionButton('Revisar respuestas', () => showForm(0)), actionButton('Iniciar otra consulta', restart, true)]);
+}
+
+function showFailure(message) {
+  showResult('NO PUDIMOS COMPLETAR LA CONSULTA', 'Volvé a intentar', message,
+    [actionButton('Volver a intentar', send), actionButton('Revisar respuestas', () => showForm(lastStep), true)]);
+}
+
+function showReady(result, savedEmail) {
+  const notes = [];
+  if (result.demo) notes.push('El servicio no está conectado: el Tier de este resultado es ilustrativo.');
+  if (savedEmail && !result.demo) notes.push('Guardamos tu correo junto con esta consulta.');
+  showResult(result.demo ? 'RESULTADO DE EJEMPLO' : '', 'Planes de prepaga recomendados', notes.join(' '), [actionButton('Iniciar otra consulta', restart)]);
+  showRecommendations(result);
+}
+
+async function send() {
+  if (busy) return;
+  let email;
+  try {
+    email = validEmail(byId('email').value);
+  } catch (error) {
+    showForm(lastStep);
+    errorMessage(error.message);
+    return;
+  }
+  const consent = byId('consent').checked;
+  busy = true;
+  showWaiting();
+  try {
+    if (mode === 'loading') mode = (await api()).mode;
+    showReady(await api({ answers, email, consent }), Boolean(email && consent));
+  } catch (error) {
+    if (error.body?.status === 'invalid') showInvalid(error.body.fields ?? []);
+    else if (error.status === 422) {
+      showForm(lastStep);
+      errorMessage(error.message);
+    } else {
+      showFailure(error.message === 'Failed to fetch' ? 'No pudimos conectar. Revisá tu conexión y volvé a intentar.' : error.message);
+    }
+  } finally {
+    busy = false;
+    byId('result').removeAttribute('aria-busy');
+  }
+}
+
+form.addEventListener('input', event => {
+  const { name, value } = event.target;
+  if (answerKeys.has(name)) answers[name] = value;
+  if (name === 'email') syncConsent();
+});
+byId('back').addEventListener('click', () => { current--; render(true); });
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  for (const [key, value] of new FormData(form)) if (answerKeys.has(key)) answers[key] = value;
+  if (current < lastStep) { current++; render(true); return; }
+  send();
+});
+
+render();
+api().then(data => {
+  mode = data.mode;
+  if (!form.hidden) render();
+}).catch(() => {});

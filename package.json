@@ -1,0 +1,8 @@
+{
+  "name": "veritas-salud",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "csv-parse": "^6.1.0"
+  }
+}
