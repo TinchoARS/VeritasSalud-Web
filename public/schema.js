@@ -33,7 +33,7 @@ const cities = [
   ["93", "Viedma - Carmen de Patagones"]
 ];
 
-export const ageRange = [1, 120];
+export const ageRange = [18, 99];
 
 export const steps = [
   { title: 'Sobre vos', description: 'Completá estos datos para armar tu perfil.', fields: [

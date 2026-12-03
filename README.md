@@ -21,7 +21,7 @@ Los diez campos son obligatorios en el Actor. Las opciones se probaron contra su
 | Campo web | Clave que recibe el Actor | Tipo y valores |
 | --- | --- | --- |
 | Cobertura actual | cobertura_salud | Obra social, Prepaga o Sin cobertura |
-| Edad | edad | Entero de 1 a 120. El modelo se entrenó con personas de 18 a 30 años: con menos edad calcula el Tier como si tuviera 18 y con más, como si tuviera 30 |
+| Edad | edad | Entero de 18 a 99. El modelo se entrenó con personas de 18 a 30 años: con más edad calcula el Tier como si tuviera 30 |
 | Nivel educativo | nivel_educativo | 7 niveles, desde sin estudios hasta universitario completo |
 | Sexo | sexo | Masculino o Femenino |
 | Empleo registrado | formalidad_empleo | Sí o No |
