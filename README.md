@@ -10,7 +10,7 @@ Web del recomendador **Veritas Salud**: la persona completa el formulario y en u
 1. El navegador manda las respuestas a `POST /api/consulta` (función de Vercel).
 2. La función valida las respuestas con el mismo esquema que usa el formulario (`public/schema.js`) y llama al webhook de Make.
 3. El escenario de Make `Veritas Salud - Web → Apify → respuesta` corre el Actor `tinchoars/obrasocialapp` en Apify, lee la predicción y la devuelve en la respuesta del webhook. Tarda unos 4 segundos.
-4. La función cruza el Tier con el catálogo de planes (`lib/recommendations.js`) y devuelve los planes para la ciudad y la edad.
+4. El Tier es el `segmento` que devuelve el Actor (1 a 3, según la probabilidad de ganar $1.000.000 o más: hasta 50 %, hasta 75 % o más de 75 %). La función lo cruza con el catálogo de planes (`lib/recommendations.js`) y devuelve los planes de ese nivel de precio para la ciudad y la edad.
 
 Si la persona deja su correo y marca el permiso, Make guarda una fila en una planilla privada de Google Sheets (Drive de la cuenta de Make): fecha, id de la consulta, correo, Tier, ciudad, edad y cobertura actual. Sin correo no se guarda nada. El correo nunca llega al Actor.
 
@@ -20,16 +20,16 @@ Los diez campos son obligatorios en el Actor. Las opciones se probaron contra su
 
 | Campo web | Clave que recibe el Actor | Tipo y valores |
 | --- | --- | --- |
-| Cobertura actual | cobertura_salud | Obra social, Prepaga o Sin cobertura |
-| Edad | edad | Entero de 18 a 99. El modelo se entrenó con personas de 18 a 30 años: con más edad calcula el Tier como si tuviera 30 |
-| Nivel educativo | nivel_educativo | 7 niveles, desde sin estudios hasta universitario completo |
 | Sexo | sexo | Masculino o Femenino |
+| Cobertura actual | cobertura_salud | Obra social, Prepaga o Sin cobertura |
+| Nivel educativo | nivel_educativo | 7 niveles, desde sin estudios hasta universitario completo |
 | Empleo registrado | formalidad_empleo | Sí o No |
-| Personas en el lugar de trabajo | tamano_establecimiento | Hasta 5, De 6 a 40, Más de 40 o "No sé" (se manda como código 1) |
-| Horas de trabajo | horas_trabajo | Número de 1 a 168, admite decimales |
-| Calificación ocupacional | calificacion_ocupacion | Profesional, Técnico, Operario o No calificada |
+| Horas de trabajo | horas_semana | Número de 1 a 168, admite decimales |
+| Edad | edad | Entero de 18 a 35: el producto apunta a un público joven y el modelo se entrenó con esas edades |
+| Trabajo por cuenta propia | cuenta_propia | Sí o No |
+| Alquiler de vivienda | alquila | Sí o No |
+| Vive en departamento | vive_depto | Sí o No |
 | Ciudad o zona urbana | aglomerado | Código de uno de los 32 aglomerados EPH. El Actor devuelve el nombre y la región |
-| Alquiler de vivienda | inquilino | Sí o No |
 
 Además, en el último paso hay un bloque opcional con correo y casilla de permiso. Si se completa el correo, el permiso es obligatorio.
 
