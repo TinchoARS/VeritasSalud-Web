@@ -11,16 +11,17 @@ let busy = false;
 const money = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
 const month = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const byPrice = (a, b) => a.minPrice - b.minPrice;
+const shownPlans = 5;
 const planOrders = [
-  { label: 'Precio más bajo', hint: 'De menor a mayor tarifa de referencia.', compare: byPrice },
+  { label: 'Precio más bajo', hint: 'Los 5 planes con la tarifa de referencia más baja.', compare: byPrice },
   {
     label: 'Calidad-precio',
-    hint: 'Más extras informados por cada $100.000 de la tarifa de referencia más baja.',
+    hint: 'Los 5 planes con más extras informados por cada $100.000 de tarifa de referencia.',
     compare: (a, b) => b.extras.length * a.minPrice - a.extras.length * b.minPrice || byPrice(a, b)
   },
   {
     label: 'Mayor cantidad de extras',
-    hint: 'De mayor a menor cantidad de extras informados en el catálogo.',
+    hint: 'Los 5 planes con más extras informados en el catálogo.',
     compare: (a, b) => b.extras.length - a.extras.length || byPrice(a, b)
   }
 ];
@@ -212,7 +213,7 @@ function extrasPicker(groups, onChange) {
   choices.addEventListener('change', sync);
   box.append(
     node('legend', '¿Qué extras te importan?'),
-    node('p', 'Elegí hasta ' + maxExtras + ' y te mostramos primero los planes que los tienen.', 'plan-detail'),
+    node('p', 'Elegí hasta ' + maxExtras + ' y te mostramos los ' + shownPlans + ' planes que más se acercan.', 'plan-detail'),
     choices, status, clear
   );
   return {
@@ -234,19 +235,9 @@ function planList(options, { tier, age, extraGroups = [] } = {}) {
   const results = node('div', '', 'plan-results');
   const groupsOf = new Map(options.map(plan => [plan, new Set(plan.extras.filter(extra => extraAppliesAt(extra, age)).map(extraGroup))]));
   const picker = Number(tier) === 3 && extraGroups.length ? extrasPicker(extraGroups, update) : null;
-  let expanded = false;
-  let shown;
   order.append(...planOrders.map(({ label }, index) => new Option(label, index)));
   orderLabel.append(order);
   controls.append(orderLabel, hint);
-
-  const more = actionButton('Ver ' + (options.length - 6) + ' más', () => {
-    expanded = true;
-    update();
-    const firstNewCard = shown.children[6];
-    firstNewCard.tabIndex = -1;
-    firstNewCard.focus();
-  }, true);
 
   function grid(plans, matchesOf) {
     const list = node('ul', '', 'plan-grid');
@@ -254,48 +245,28 @@ function planList(options, { tier, age, extraGroups = [] } = {}) {
     return list;
   }
 
+  // Cada orden muestra solo los primeros planes; con extras elegidos, los que más se acercan a esa elección
+  // (a igual cantidad de extras en común, desempata el orden elegido).
   function update() {
     const { compare, hint: explanation } = planOrders[Number(order.value)];
-    hint.textContent = explanation;
     const sorted = [...options].sort(compare);
     const chosen = picker ? picker.selected() : [];
     const matchesOf = plan => chosen.filter(group => groupsOf.get(plan).has(group));
     const best = Math.max(0, ...sorted.map(plan => matchesOf(plan).length));
 
     if (!chosen.length || !best) {
-      if (picker) picker.say(chosen.length ? 'Ninguno de tus planes incluye ' + joinWords(chosen, 'ni') + '. Te mostramos todos los planes.' : '');
-      shown = grid(expanded ? sorted : sorted.slice(0, 6));
-      more.hidden = expanded || sorted.length <= 6;
-      results.replaceChildren(shown, more);
+      hint.textContent = explanation;
+      if (picker) picker.say(chosen.length ? 'Ninguno de tus planes incluye ' + joinWords(chosen, 'ni') + '. Te mostramos los ' + Math.min(shownPlans, sorted.length) + ' primeros según el orden elegido.' : '');
+      results.replaceChildren(grid(sorted.slice(0, shownPlans)));
       return;
     }
 
+    const closest = [...sorted].sort((a, b) => matchesOf(b).length - matchesOf(a).length);
+    hint.textContent = 'Los ' + Math.min(shownPlans, closest.length) + ' planes más cercanos a los extras que elegiste. A igual cantidad de extras, según «' + planOrders[Number(order.value)].label + '».';
     picker.say(best < chosen.length
       ? 'Ningún plan tiene los ' + chosen.length + ' extras que elegiste. Estos son los que más se acercan.'
       : 'Primero, los planes que tienen todo lo que elegiste.');
-    const parts = [];
-    for (let count = best; count >= 1; count--) {
-      const plans = sorted.filter(plan => matchesOf(plan).length === count);
-      if (!plans.length) continue;
-      const title = count === chosen.length
-        ? (count === 1 ? 'Tienen el extra que elegiste' : 'Tienen los ' + count + ' extras que elegiste')
-        : 'Tienen ' + count + ' de ' + chosen.length;
-      const group = node('section', '', 'plan-group');
-      group.append(node('h4', title + ' (' + plans.length + ')'), grid(plans, matchesOf));
-      parts.push(group);
-    }
-    const others = sorted.filter(plan => !matchesOf(plan).length);
-    if (others.length) {
-      const rest = node('details', '', 'plan-others');
-      rest.append(node('summary', 'Ver los otros ' + others.length + (others.length === 1 ? ' plan' : ' planes')));
-      const withoutInfo = others.filter(plan => !plan.extras.length).length;
-      if (withoutInfo) rest.append(node('p', withoutInfo === 1
-        ? 'Uno no informa sus extras en el catálogo: puede que tenga alguno.'
-        : withoutInfo + ' no informan sus extras en el catálogo: puede que tengan alguno.', 'plan-detail'));
-      rest.append(grid(others));
-      parts.push(rest);
-    }
-    results.replaceChildren(...parts);
+    results.replaceChildren(grid(closest.slice(0, shownPlans), matchesOf));
   }
 
   order.addEventListener('change', update);
@@ -314,7 +285,7 @@ function showRecommendations({ recommendations, location, tier }) {
     section.append(node('p', 'No encontramos planes recomendados para tu perfil' + (location ? ' en ' + location : '') + '.'));
   } else {
     const { options, age } = recommendations;
-    section.append(node('p', [location, age + ' años', options.length + (options.length === 1 ? ' plan' : ' planes')].filter(Boolean).join(' · ')));
+    section.append(node('p', [location, age + ' años', options.length + (options.length === 1 ? ' plan disponible' : ' planes disponibles')].filter(Boolean).join(' · ')));
     section.append(...planList(options, { tier, age, extraGroups: recommendations.extraGroups }));
   }
   const period = String(recommendations.period);

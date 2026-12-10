@@ -1,20 +1,18 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'csv-parse/sync';
 
 const source = process.argv[2];
-if (!source) throw new Error('Indicá la ruta al catálogo base_limpia.csv con aglomerados y quintiles.');
+if (!source) throw new Error('Indicá la ruta al catálogo base.csv con aglomerados, rango_precio y puntos.');
 const rows = parse(readFileSync(source), { bom: true, columns: true, skip_empty_lines: true });
 const locations = Object.keys(rows[0] ?? {}).filter(key => /^agl_\d{2}_/.test(key));
-if (locations.length !== 32 || !('quintil_precio' in rows[0])) throw new Error('El catálogo debe incluir los 32 aglomerados y quintil_precio.');
+if (locations.length !== 32 || !('rango_precio' in rows[0]) || !('puntos' in rows[0])) {
+  throw new Error('El catálogo debe incluir los 32 aglomerados, rango_precio y puntos.');
+}
 
 const period = Math.max(...rows.map(row => Number(row.periodo)));
-const quintileScale = Math.max(...rows.map(row => Number(row.quintil_precio) || 0));
-const tiers = quintileScale > 3 ? { 1: 1, 2: 1, 3: 2, 4: 3, 5: 3 } : { 1: 1, 2: 2, 3: 3 };
+// rango_precio lo calcula quien arma el catálogo, por plan: 1 si vale menos de $200.000, 2 si vale más.
+const priceRanges = new Set([1, 2]);
 const target = new URL('../lib/plans.json', import.meta.url);
-const planKey = (provider, name) => provider + '|' + name;
-const currentTiers = new Map(existsSync(target)
-  ? JSON.parse(readFileSync(target, 'utf8')).plans.map(plan => [planKey(plan.provider, plan.name), plan.rates[0]?.[0]])
-  : []);
 const benefitLabels = {
   habitacion_individual: 'Habitación individual',
   ortodoncia: 'Ortodoncia',
@@ -55,18 +53,18 @@ function availableExtras(row) {
 
 const plans = {};
 for (const row of rows) {
-  if (Number(row.periodo) !== period || row.modalidad_adhesion !== 'True') continue;
+  if (Number(row.periodo) !== period) continue;
   const minAge = Number(row.rango_etario_desde);
   const maxAge = Number(row.rango_etario_hasta);
   const price = Math.round(Number(row.valor_capital));
-  const tier = currentTiers.get(planKey(row.nombre_comercial, row.nombre_plan)) ?? tiers[row.quintil_precio];
-  if (minAge > maxAge || !price || !tier) continue;
+  const priceRange = Number(row.rango_precio);
+  if (minAge > maxAge || !price || !priceRanges.has(priceRange)) continue;
   const codes = locations.filter(key => row[key] === 'True').map(key => Number(key.slice(4, 6)));
   if (!codes.length) continue;
   const plan = plans[row.plan_id] ??= {
-    provider: row.nombre_comercial, name: row.nombre_plan, extras: availableExtras(row), rates: []
+    provider: row.nombre_comercial, name: row.nombre_plan, points: Number(row.puntos) || 0, extras: availableExtras(row), rates: []
   };
-  const rate = [tier, minAge, maxAge, price, row.permite_copago === 'True', codes];
+  const rate = [priceRange, minAge, maxAge, price, /^(si|sí|true)$/i.test(row.permite_copago), codes];
   plan.rates.push(rate);
 }
 if (!Object.keys(plans).length) throw new Error('El catálogo no contiene tarifas directas utilizables.');

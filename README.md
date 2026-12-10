@@ -73,9 +73,9 @@ Para activar el correo:
 
 ## Catálogo de planes
 
-La web usa la versión enriquecida de `base_limpia.csv`, con quintiles de precio y 32 columnas de aglomerados EPH. Para actualizar la copia que incluye Vercel, ejecutá `node scripts/import-plans.mjs <ruta-al-csv>` y volvé a desplegar. El importador toma el período más reciente del archivo y conserva las tarifas de contratación directa de todas las franjas de edad. Los planes que ya están en `lib/plans.json` mantienen su Tier; los nuevos lo toman de `quintil_precio`.
+La web usa el catálogo `base.csv` (período 202608, 119 planes de 10 prepagas), con 32 columnas de aglomerados EPH, `rango_precio` y `puntos`. Para actualizar la copia que incluye Vercel, ejecutá `node scripts/import-plans.mjs <ruta-al-csv>` y volvé a desplegar. El importador toma el período más reciente del archivo y conserva todas las franjas de edad.
 
-Con quintiles del 1 al 5, Tier 1 corresponde a los quintiles 1 y 2, Tier 2 al 3 y Tier 3 al 4 y al 5. Si el archivo trae solo 3 grupos de precio, cada grupo es su Tier. La web cruza esos grupos con el aglomerado que devuelve el Actor y con la edad del formulario. Si hay más de una tarifa del mismo plan para ese perfil, muestra el rango. Los importes son referencias históricas del período que se indica en pantalla. [Cuadros tarifarios de la Superintendencia de Servicios de Salud](https://www.argentina.gob.ar/node/470521)
+`rango_precio` lo define quien arma el catálogo, por plan: 1 si el plan vale menos de $200.000 y 2 si vale más. `puntos` es la cantidad de extras del plan. El Tier 1 ve los planes de rango 1 (de entrada); los Tiers 2 y 3 ven los de rango 2 (intermedios), y el 3 además puede elegir los extras que le importan. La web cruza ese rango con el aglomerado que devuelve el Actor y con la edad del formulario. Si hay más de una tarifa del mismo plan para ese perfil, muestra el rango. Los importes son referencias históricas del período que se indica en pantalla. [Cuadros tarifarios de la Superintendencia de Servicios de Salud](https://www.argentina.gob.ar/node/470521)
 
 ## Blog
 

@@ -105,9 +105,6 @@ select{appearance:none;padding-right:36px;background-image:url("data:image/svg+x
 .extra-option:has(input:focus-visible){outline:2px solid #285987;outline-offset:2px}
 #recommended-plans .extras-status{margin-top:12px;padding:8px 12px;border-left:3px solid #3472b5;background:#eaf3fc;color:var(--ink)}
 .extras-picker .text-button{margin-top:4px;padding-left:0}
-.plan-group h4{margin:22px 0 0;font-size:1rem}
-.plan-others{margin-top:14px}
-.plan-others summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
 #recommended-plans .plan-match{color:#285987;font-weight:600;font-size:.875rem;margin-top:6px}
 .how{display:grid;grid-template-columns:1fr 1.15fr;gap:7%;padding-block:61px 76px}
 .how h2{font-size:clamp(2.1rem,3.3vw,3rem)}
