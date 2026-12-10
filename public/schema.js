@@ -49,13 +49,10 @@ export const steps = [
   ] },
   { title: 'Tu trabajo', description: 'Respondé sobre tu ocupación principal.', fields: [
     { key: 'formalidad_empleo', label: '¿Tu empleo está registrado?', options: [['Sí', 'Sí, trabajo registrado'], ['No', 'No, trabajo sin registrar']] },
-    { key: 'horas_semana', label: 'Horas trabajadas la semana pasada', hint: 'Ej. 40', min: 1, max: 168, decimal: true },
-    { key: 'cuenta_propia', label: '¿Trabajás por cuenta propia?', options: [['Sí', 'Sí, soy independiente'], ['No', 'No, trabajo para un empleador']] }
+    { key: 'horas_semana', label: 'Horas trabajadas la semana pasada', hint: 'Ej. 40', min: 1, max: 168, decimal: true }
   ] },
-  { title: 'Tu hogar', description: 'Indicá dónde vivís y en qué tipo de vivienda.', fields: [
-    { key: 'aglomerado', label: 'Ciudad o zona urbana', options: cities },
-    { key: 'alquila', label: '¿Alquilás la vivienda donde vivís?', options: [['Sí'], ['No']] },
-    { key: 'vive_depto', label: '¿Vivís en un departamento?', options: [['Sí'], ['No', 'No (casa u otro tipo de vivienda)']] }
+  { title: 'Tu hogar', description: 'Indicá en qué ciudad vivís.', fields: [
+    { key: 'aglomerado', label: 'Ciudad o zona urbana', options: cities }
   ] }
 ];
 

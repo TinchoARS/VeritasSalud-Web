@@ -24,7 +24,7 @@ El favicon es `public/assets/favicon.svg` (la V y la cruz del logo, en blanco so
 
 ## Campos del formulario
 
-Los diez campos son obligatorios en el Actor. Las opciones se probaron contra sus validaciones.
+Los siete campos son obligatorios en el Actor. Las opciones se probaron contra sus validaciones.
 
 | Campo web | Clave que recibe el Actor | Tipo y valores |
 | --- | --- | --- |
@@ -34,9 +34,6 @@ Los diez campos son obligatorios en el Actor. Las opciones se probaron contra su
 | Empleo registrado | formalidad_empleo | Sí o No |
 | Horas de trabajo | horas_semana | Número de 1 a 168, admite decimales |
 | Edad | edad | Entero de 18 a 35: el producto apunta a un público joven y el modelo se entrenó con esas edades |
-| Trabajo por cuenta propia | cuenta_propia | Sí o No |
-| Alquiler de vivienda | alquila | Sí o No |
-| Vive en departamento | vive_depto | Sí o No |
 | Ciudad o zona urbana | aglomerado | Código de uno de los 32 aglomerados EPH. El Actor devuelve el nombre y la región |
 
 Además, en el último paso hay un bloque opcional con correo y casilla de permiso. Si se completa el correo, el botón para enviar queda deshabilitado hasta que se marque el permiso.
