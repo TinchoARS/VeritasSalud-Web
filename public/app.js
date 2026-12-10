@@ -320,12 +320,16 @@ function showReady(result, savedEmail) {
   showRecommendations(result);
 }
 
-const tokenFromHash = () => /^#resultado=([A-Za-z0-9_-]{40,400})$/.exec(window.location.hash)?.[1] ?? null;
-let resultToken = tokenFromHash();
+// Los correos nuevos traen el enlace como ?resultado=<token>; los anteriores, como #resultado=<token>.
+function tokenFromUrl() {
+  const token = new URLSearchParams(window.location.search).get('resultado') ?? /^#resultado=([^&]*)/.exec(window.location.hash)?.[1];
+  return token && /^[A-Za-z0-9_-]{40,400}$/.test(token) ? token : null;
+}
+let resultToken = tokenFromUrl();
 
 function newConsultation() {
   resultToken = null;
-  history.replaceState(null, '', window.location.pathname + window.location.search);
+  history.replaceState(null, '', window.location.pathname);
   restart();
 }
 
@@ -438,7 +442,7 @@ form.addEventListener('submit', event => {
 });
 
 window.addEventListener('hashchange', () => {
-  const token = tokenFromHash();
+  const token = tokenFromUrl();
   if (token && token !== resultToken) {
     resultToken = token;
     showLinkAccess();
