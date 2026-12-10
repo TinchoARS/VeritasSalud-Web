@@ -72,8 +72,10 @@ select{appearance:none;padding-right:36px;background-image:url("data:image/svg+x
 .contact p{margin:0;color:var(--muted);font-size:.91rem}
 .contact .check{display:flex;align-items:flex-start;gap:10px;font-weight:400}
 .contact .check input{width:20px;min-height:20px;height:20px;margin:2px 0 0;padding:0;flex:none;accent-color:#285987}
-.mode-note,#form-error{font-size:.91rem;margin:18px 0 0;padding:10px 13px;border-left:3px solid #3472b5;background:#eaf3fc}
-#form-error{color:#8c3424}
+.mode-note,#form-error,.link-error{font-size:.91rem;margin:18px 0 0;padding:10px 13px;border-left:3px solid #3472b5;background:#eaf3fc}
+#form-error,.link-error{color:#8c3424}
+.link-access .link-error{margin:0}
+.link-access .button{justify-self:start}
 #result-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:24px}
 #recommended-plans:not(:empty){margin-top:8px}
 #recommended-plans p{margin:0;color:var(--muted)}

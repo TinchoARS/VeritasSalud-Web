@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { makeConfigured, predict } from '../lib/make.js';
 import { buildAnswers, validEmail, cityName } from '../public/schema.js';
 import { recommend, validAge } from '../lib/recommendations.js';
-import { emailConfigured, sendResultsEmail } from '../lib/email.js';
+import { emailConfigured, resultLinkUrl, sendResultsEmail } from '../lib/email.js';
+import { resultLinksConfigured, sealResult } from '../lib/result-link.js';
 
 const functionBudget = 58000;
 const emailTimeout = 6000;
@@ -14,11 +15,17 @@ function mode() {
   return demoAllowed() ? 'demo' : 'off';
 }
 
-async function sendEmail(id, to, location, recommendations, started) {
+async function sendEmail(id, to, result, recommendations, started) {
   const timeout = Math.min(emailTimeout, functionBudget - (Date.now() - started));
   if (!emailConfigured() || !['available', 'empty'].includes(recommendations.state) || timeout < 1500) return false;
   try {
-    await sendResultsEmail({ id, to, location, recommendations }, timeout);
+    const sealed = resultLinksConfigured() && recommendations.state === 'available'
+      ? sealResult({ tier: result.tier, agglomeration: result.agglomeration, age: recommendations.age, email: to })
+      : null;
+    await sendResultsEmail({
+      id, to, location: result.location, recommendations,
+      link: sealed ? resultLinkUrl(sealed.token) : null, linkExpires: sealed?.expires
+    }, timeout);
     console.log('Respuestas enviadas por correo');
     return true;
   } catch (error) {
@@ -56,7 +63,7 @@ export default async function handler(req, res) {
     const result = mode() === 'demo' ? demoPrediction(answers) : await predict(id, answers, email);
     if (result.status === 'invalid') return res.status(422).json(result);
     const recommendations = recommend(result, validAge(answers.edad));
-    const emailSent = email && !result.demo ? await sendEmail(id, email, result.location, recommendations, started) : false;
+    const emailSent = email && !result.demo ? await sendEmail(id, email, result, recommendations, started) : false;
     return res.json({ ...result, recommendations, emailSent });
   } catch (error) {
     console.error('Consulta:', error.name, String(error.message).slice(0, 80));
