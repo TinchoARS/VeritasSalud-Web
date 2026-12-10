@@ -8,11 +8,13 @@ Web del recomendador **Veritas Salud**: la persona completa el formulario y en u
 ## Cómo funciona
 
 1. El navegador manda las respuestas a `POST /api/consulta` (función de Vercel).
-2. La función valida las respuestas con el mismo esquema que usa el formulario (`public/schema.js`) y llama al webhook de Make.
-3. El escenario de Make `Veritas Salud - Web → Apify → respuesta` corre el Actor `tinchoars/obrasocialapp` en Apify, lee la predicción y la devuelve en la respuesta del webhook. Tarda unos 4 segundos.
+2. La función valida las respuestas con el mismo esquema que usa el formulario (`public/schema.js`) y las manda a un webhook (`lib/make.js`). Primero prueba el de n8n con un GET de 3 s: si el flujo contesta, la consulta va a n8n; si no (servidor apagado o arrancando), va al webhook de Make. Si n8n falla rápido (menos de 10 s), también reintenta con Make.
+3. n8n o el escenario de Make `Veritas Salud - Web → Apify → respuesta` corren el Actor `tinchoars/obrasocialapp` en Apify y devuelven la predicción en la respuesta del webhook. Tarda unos 5 a 8 segundos.
 4. El Tier es el `segmento` que devuelve el Actor (1 a 3, según la probabilidad de ganar $1.000.000 o más: hasta 50 %, hasta 75 % o más de 75 %). La función lo cruza con el catálogo de planes (`lib/recommendations.js`) y devuelve los planes de ese nivel de precio para la ciudad y la edad.
 
-Si la persona deja su correo y marca el permiso, Make guarda una fila en una planilla privada de Google Sheets (Drive de la cuenta de Make): fecha, id de la consulta, correo, Tier, ciudad, edad y cobertura actual. Sin correo no se guarda nada. El correo nunca llega al Actor.
+Si la persona deja su correo y marca el permiso, se guarda una fila en la planilla privada `Trama Salud - Consultas web` (Google Sheets): fecha, id de la consulta, correo, Tier, ciudad, edad y cobertura actual. La escribe n8n, o Make si la consulta fue por Make. Sin correo no se guarda nada. El correo nunca llega al Actor. El correo se usa para enviar las respuestas de la consulta y, más adelante, novedades y promociones: así lo dicen la casilla de permiso, las preguntas frecuentes y la [política de privacidad](public/privacidad.html) (`/privacidad`). Si cambia el uso del correo o lo que se guarda, actualizá los tres textos.
+
+El favicon es `public/assets/favicon.svg` (la V y la cruz del logo, en blanco sobre azul), con `public/favicon.ico` (16, 32 y 48 px) y `public/apple-touch-icon.png` (180 px) para los navegadores que no usan SVG. `vercel.json` tiene `cleanUrls`, así que `/privacidad` sirve `privacidad.html`.
 
 ## Campos del formulario
 
@@ -37,13 +39,14 @@ Además, en el último paso hay un bloque opcional con correo y casilla de permi
 
 | Variable | Uso |
 | --- | --- |
-| MAKE_WEBHOOK_URL | URL del webhook del escenario de Make. Es un secreto: quien la tenga puede correr el Actor |
+| N8N_WEBHOOK_URL | URL pública del webhook de n8n. Es un secreto: quien la tenga puede correr el Actor |
+| MAKE_WEBHOOK_URL | URL del webhook del escenario de Make, el respaldo cuando n8n no responde. También es un secreto |
 
-- Con la variable cargada, `GET /api/consulta` responde `{"mode":"live"}`.
-- Sin la variable y fuera de producción (por ejemplo en local), la web entra en modo demo: muestra un resultado de ejemplo con Tier 2, marcado como tal. Sirve para trabajar el diseño sin gastar créditos de Make.
-- En producción sin la variable, la API responde 503 y la página avisa que el servicio no está disponible.
+- Con al menos una de las dos variables cargada, `GET /api/consulta` responde `{"mode":"live"}`.
+- Sin ninguna y fuera de producción (por ejemplo en local), la web entra en modo demo: muestra un resultado de ejemplo con Tier 2, marcado como tal. Sirve para trabajar el diseño sin gastar créditos de Make.
+- En producción sin ninguna de las dos, la API responde 503 y la página avisa que el servicio no está disponible.
 
-`vercel.json` le da a la función hasta 60 segundos; el escenario responde en unos 4.
+`vercel.json` le da a la función hasta 60 segundos; la consulta tarda unos 5 a 8.
 
 ## Errores
 
@@ -52,7 +55,7 @@ Además, en el último paso hay un bloque opcional con correo y casilla de permi
 | Falta un campo, una opción no existe o el correo está mal escrito | 422 con el mensaje | Vuelve al formulario con el mensaje |
 | Correo sin permiso | 422 | Vuelve al formulario con el mensaje |
 | El Actor marca la respuesta como inválida | 422 con `status: "invalid"` y los campos | "Revisá tus respuestas" con la lista de campos |
-| Make o Apify fallan, o tardan más de 55 s | 502 | "Volvé a intentar", con botón para reintentar |
+| n8n, Make o Apify fallan, o tardan más de 55 s | 502 | "Volvé a intentar", con botón para reintentar |
 
 ## Catálogo de planes
 
