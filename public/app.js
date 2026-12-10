@@ -247,6 +247,79 @@ function showReady(result, savedEmail) {
   showRecommendations(result);
 }
 
+const tokenFromHash = () => /^#resultado=([A-Za-z0-9_-]{40,400})$/.exec(window.location.hash)?.[1] ?? null;
+let resultToken = tokenFromHash();
+
+function newConsultation() {
+  resultToken = null;
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  restart();
+}
+
+function showLinkProblem(message) {
+  showResult('ENLACE NO DISPONIBLE', 'No pudimos abrir tus planes', message, [actionButton('Hacer una consulta nueva', newConsultation)]);
+}
+
+function showLinkAccess(message = '', email = '') {
+  showResult('TUS PLANES', 'Ver los planes de tu consulta', 'Para proteger tu resultado, escribí el correo al que te llegó este enlace.',
+    [actionButton('Hacer una consulta nueva', newConsultation, true)], !message);
+  const access = node('form', '', 'contact link-access');
+  access.noValidate = true;
+  const label = node('label', 'Correo electrónico');
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'email', name: 'email', autocomplete: 'email', maxLength: 254, placeholder: 'nombre@ejemplo.com', value: email });
+  label.append(input);
+  const alert = node('p', message, 'link-error');
+  alert.setAttribute('role', 'alert');
+  alert.hidden = !message;
+  const submit = node('button', 'Ver mis planes', 'button');
+  submit.type = 'submit';
+  access.append(label, alert, submit);
+  access.addEventListener('submit', event => {
+    event.preventDefault();
+    openLink(input.value);
+  });
+  byId('recommended-plans').append(access);
+  if (message) input.focus();
+}
+
+async function openLink(rawEmail) {
+  if (busy) return;
+  let email;
+  try {
+    email = validEmail(rawEmail);
+  } catch (error) {
+    showLinkAccess(error.message, rawEmail);
+    return;
+  }
+  if (!email) {
+    showLinkAccess('Escribí el correo al que te llegó el enlace.');
+    return;
+  }
+  busy = true;
+  showResult('TUS PLANES', 'Buscando tus planes', 'Tarda unos segundos.', []);
+  byId('result').setAttribute('aria-busy', 'true');
+  try {
+    const response = await fetch('/api/resultado', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: resultToken, email })
+    });
+    const body = await response.json().catch(() => ({}));
+    if (response.ok) {
+      showResult('', 'Planes de prepaga recomendados', '', [actionButton('Hacer una consulta nueva', newConsultation)]);
+      showRecommendations(body);
+    } else if (response.status === 403 || response.status === 422) {
+      showLinkAccess(body.error, email);
+    } else {
+      showLinkProblem(body.error || 'No pudimos abrir tus planes en este momento. Volvé a intentar en unos minutos.');
+    }
+  } catch {
+    showLinkAccess('No pudimos conectar. Revisá tu conexión y volvé a intentar.', email);
+  } finally {
+    busy = false;
+    byId('result').removeAttribute('aria-busy');
+  }
+}
+
 async function send() {
   if (busy) return;
   let email;
@@ -290,7 +363,19 @@ form.addEventListener('submit', event => {
   send();
 });
 
+window.addEventListener('hashchange', () => {
+  const token = tokenFromHash();
+  if (token && token !== resultToken) {
+    resultToken = token;
+    showLinkAccess();
+  } else if (!token && resultToken) {
+    resultToken = null;
+    restart();
+  }
+});
+
 render();
+if (resultToken) showLinkAccess();
 api().then(data => {
   mode = data.mode;
   if (!form.hidden) render();

@@ -16,6 +16,8 @@ Si la persona deja su correo y marca el permiso, se guarda una fila en la planil
 
 La función de la consulta también manda las respuestas por correo (`lib/email.js`), así que funciona igual si la consulta la resolvió n8n o Make. Después de calcular los planes, si hay correo con permiso y está cargada `RESEND_API_KEY`, envía con la API de Resend los 10 planes más económicos (texto y HTML), con `Idempotency-Key` igual al id de la consulta. Espera hasta 6 s; si Resend falla o tarda, la persona igual ve su resultado y la API responde `emailSent: false`. La página dice "Te mandamos estas respuestas a tu correo" solo si salió. Sin la clave no se intenta enviar nada.
 
+El correo trae el botón "Ver todos tus planes": un enlace `/#resultado=<token>` con el tier, el aglomerado, la edad y una huella del correo cifrados con AES-256-GCM (`lib/result-link.js`, clave derivada de `RESULT_LINK_SECRET`). El token va después del `#`, así que no llega a los registros del servidor. Al abrirlo, la página pide el correo al que llegó y lo manda con el token a `POST /api/resultado`, que lo descifra, comprueba el correo y el vencimiento (30 días) y devuelve los planes calculados con las tarifas vigentes. No se guarda nada.
+
 El favicon es `public/assets/favicon.svg` (la V y la cruz del logo, en blanco sobre azul), con `public/favicon.ico` (16, 32 y 48 px) y `public/apple-touch-icon.png` (180 px) para los navegadores que no usan SVG. `vercel.json` tiene `cleanUrls`, así que `/privacidad` sirve `privacidad.html`.
 
 ## Campos del formulario
@@ -44,6 +46,7 @@ Además, en el último paso hay un bloque opcional con correo y casilla de permi
 | N8N_WEBHOOK_URL | URL pública del webhook de n8n. Es un secreto: quien la tenga puede correr el Actor |
 | MAKE_WEBHOOK_URL | URL del webhook del escenario de Make, el respaldo cuando n8n no responde. También es un secreto |
 | RESEND_API_KEY | Clave de la API de Resend para mandar las respuestas por correo. Es un secreto. Sin ella no se manda ningún correo |
+| RESULT_LINK_SECRET | Clave para cifrar el enlace "Ver todos tus planes" del correo (32 caracteres o más). Es un secreto. Sin ella el correo sale sin enlace. Si se cambia, los enlaces ya enviados dejan de abrir |
 | EMAIL_FROM | Opcional. Remitente; por defecto `Veritas Salud <contacto@martinfradejas.work>`. El dominio tiene que estar verificado en Resend |
 | EMAIL_REPLY_TO | Opcional. Dirección para las respuestas; por defecto `contacto@martinfradejas.work` |
 
