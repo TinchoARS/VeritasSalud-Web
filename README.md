@@ -12,7 +12,7 @@ Web del recomendador **Veritas Salud**: la persona completa el formulario y en u
 3. n8n o el escenario de Make `Veritas Salud - Web → Apify → respuesta` corren el Actor `tinchoars/obrasocialapp` en Apify y devuelven la predicción en la respuesta del webhook. Tarda unos 5 a 8 segundos.
 4. El Tier es el `segmento` que devuelve el Actor (1 a 3, según la probabilidad de ganar $1.000.000 o más: hasta 50 %, hasta 75 % o más de 75 %). La función lo cruza con el catálogo de planes (`lib/recommendations.js`) y devuelve los planes de ese nivel de precio para la ciudad y la edad.
 
-Si la persona deja su correo y marca el permiso, se guarda una fila en la planilla privada `Trama Salud - Consultas web` (Google Sheets): fecha, id de la consulta, correo, Tier, ciudad, edad y cobertura actual. La escribe n8n, o Make si la consulta fue por Make. Sin correo no se guarda nada. El correo nunca llega al Actor. El correo se usa solo para enviar las respuestas de la consulta (sin publicidad): así lo dicen la casilla de permiso, las preguntas frecuentes y la [política de privacidad](public/privacidad.html) (`/privacidad`). Si cambia el uso del correo o lo que se guarda, actualizá los tres textos.
+Si la persona deja su correo y marca el permiso, se guarda una fila en la planilla privada `Trama Salud - Consultas web` (Google Sheets): fecha, id de la consulta, correo, Tier, ciudad, edad y cobertura («Con cobertura» o «Sin cobertura»). La escribe n8n, o Make si la consulta fue por Make. Sin correo no se guarda nada. El correo nunca llega al Actor. El correo se usa solo para enviar las respuestas de la consulta (sin publicidad): así lo dicen la casilla de permiso, las preguntas frecuentes y la [política de privacidad](public/privacidad.html) (`/privacidad`). Si cambia el uso del correo o lo que se guarda, actualizá los tres textos.
 
 Si el resultado es Tier 3, arriba de la lista aparece "¿Qué extras te importan?": casillas con los extras del catálogo para ese tier (`extraGroups`, de los más comunes a los menos) y un máximo de 3 elegidos. Los extras se agrupan por el nombre base (`extraGroup` en `public/schema.js`: "Ortodoncia (hasta 18 años)" cuenta como Ortodoncia) y no cuentan las variantes con un límite de edad que la persona ya pasó (`extraAppliesAt`). Con extras elegidos, la lista se arma en secciones según cuántos tiene cada plan (3 de 3, 2 de 3, 1 de 3), cada una con el orden elegido, y los planes sin ninguno quedan plegados en "Ver los otros N planes". Si ningún plan tiene alguno de los elegidos, la página lo avisa y muestra la lista de siempre. Todo pasa en el navegador: la selección no se guarda ni se manda.
 
@@ -29,7 +29,7 @@ Los diez campos son obligatorios en el Actor. Las opciones se probaron contra su
 | Campo web | Clave que recibe el Actor | Tipo y valores |
 | --- | --- | --- |
 | Sexo | sexo | Masculino o Femenino |
-| Cobertura actual | cobertura_salud | Obra social, Prepaga o Sin cobertura |
+| ¿Tenés obra social o prepaga? | cobertura_salud | Sí o No. Al Actor le llega «Obra social» o «Sin cobertura»: el modelo agrupa obra social y prepaga como «con cobertura» |
 | Nivel educativo | nivel_educativo | 7 niveles, desde sin estudios hasta universitario completo |
 | Empleo registrado | formalidad_empleo | Sí o No |
 | Horas de trabajo | horas_semana | Número de 1 a 168, admite decimales |
@@ -39,7 +39,7 @@ Los diez campos son obligatorios en el Actor. Las opciones se probaron contra su
 | Vive en departamento | vive_depto | Sí o No |
 | Ciudad o zona urbana | aglomerado | Código de uno de los 32 aglomerados EPH. El Actor devuelve el nombre y la región |
 
-Además, en el último paso hay un bloque opcional con correo y casilla de permiso. Si se completa el correo, el permiso es obligatorio.
+Además, en el último paso hay un bloque opcional con correo y casilla de permiso. Si se completa el correo, el botón para enviar queda deshabilitado hasta que se marque el permiso.
 
 ## Configuración en Vercel
 
