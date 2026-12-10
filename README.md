@@ -80,6 +80,12 @@ La web usa la versión enriquecida de `base_limpia.csv`, con quintiles de precio
 
 Con quintiles del 1 al 5, Tier 1 corresponde a los quintiles 1 y 2, Tier 2 al 3 y Tier 3 al 4 y al 5. Si el archivo trae solo 3 grupos de precio, cada grupo es su Tier. La web cruza esos grupos con el aglomerado que devuelve el Actor y con la edad del formulario. Si hay más de una tarifa del mismo plan para ese perfil, muestra el rango. Los importes son referencias históricas del período que se indica en pantalla. [Cuadros tarifarios de la Superintendencia de Servicios de Salud](https://www.argentina.gob.ar/node/470521)
 
+## Blog
+
+La portada tiene una sección **Blog** (`#blog`) con tarjetas que llevan a cada guía. Cada guía es una página estática en `public/blog/<slug>.html` (se abre como `/blog/<slug>`) con el mismo encabezado, pie y estilos que el resto del sitio, una invitación a hacer la consulta y los enlaces a las otras guías. Las imágenes están en `public/assets/blog/` en WebP, en dos anchos (720 y 1200 px) que el navegador elige con `srcset`.
+
+El texto sale del PDF editorial "Véritas Salud — Contenido Editorial del Blog". El PDF y las imágenes originales quedan en `contenido/`, que no se sube al repositorio ni a Vercel. Para sumar una guía, copiá una página de `public/blog/`, cambiá el contenido, el título y la descripción, y agregá su tarjeta en `public/index.html` y su enlace en "Seguí leyendo" de las otras guías.
+
 ## Desarrollo local
 
 ```bash

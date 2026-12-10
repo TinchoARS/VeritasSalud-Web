@@ -43,7 +43,7 @@ export const extraAppliesAt = (extra, age) => !(age > Number(/\(hasta (\d+) año
 export const steps = [
   { title: 'Sobre vos', description: 'Completá estos datos para armar tu perfil.', fields: [
     { key: 'cobertura_salud', label: '¿Tenés obra social o prepaga?', options: [['Sí', 'Sí, obra social o prepaga'], ['No', 'No, solo salud pública']] },
-    { key: 'edad', label: 'Edad', hint: 'Ej. 25', min: ageRange[0], max: ageRange[1] },
+    { key: 'edad', label: 'Edad (18 a 35 años)', hint: 'Ej. 25', min: ageRange[0], max: ageRange[1] },
     { key: 'nivel_educativo', label: 'Máximo nivel de estudios', options: [['Primario incompleto'], ['Primario completo'], ['Secundario incompleto'], ['Secundario completo'], ['Universitario incompleto', 'Terciario o universitario incompleto'], ['Universitario completo', 'Terciario o universitario completo'], ['Sin estudios']] },
     { key: 'sexo', label: 'Sexo', options: [['Masculino'], ['Femenino']] }
   ] },
