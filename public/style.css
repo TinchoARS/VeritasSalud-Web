@@ -34,7 +34,7 @@ h1 em{font-weight:400;color:var(--orange)}
 .hero-actions{gap:22px;margin-top:28px;flex-wrap:wrap}
 .button{background:var(--green);color:#fff;border:1px solid transparent;border-radius:8px;padding:13px 22px;font-weight:600;font-size:.97rem;gap:10px;cursor:pointer;justify-content:center;width:fit-content;transition:background .15s}
 .button:hover{background:#0f3470}
-.button:disabled{opacity:.65;cursor:wait}
+.button:disabled{opacity:.65;cursor:not-allowed}
 .icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .quiet{gap:7px;color:var(--muted);font-size:.9rem}
 .quiet .icon{width:17px;height:17px}
@@ -71,6 +71,7 @@ select{appearance:none;padding-right:36px;background-image:url("data:image/svg+x
 .contact legend{font-weight:600;padding:0;margin-bottom:4px}
 .contact p{margin:0;color:var(--muted);font-size:.91rem}
 .contact .check{display:flex;align-items:flex-start;gap:10px;font-weight:400}
+.contact .consent-note{color:#285987;font-weight:500}
 .contact .check input{width:20px;min-height:20px;height:20px;margin:2px 0 0;padding:0;flex:none;accent-color:#285987}
 .mode-note,#form-error,.link-error{font-size:.91rem;margin:18px 0 0;padding:10px 13px;border-left:3px solid #3472b5;background:#eaf3fc}
 #form-error,.link-error{color:#8c3424}

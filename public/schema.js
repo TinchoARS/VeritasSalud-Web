@@ -42,7 +42,7 @@ export const extraAppliesAt = (extra, age) => !(age > Number(/\(hasta (\d+) año
 
 export const steps = [
   { title: 'Sobre vos', description: 'Completá estos datos para armar tu perfil.', fields: [
-    { key: 'cobertura_salud', label: 'Cobertura de salud actual', options: [['Obra social'], ['Prepaga'], ['Sin cobertura', 'Salud pública / sin cobertura privada']] },
+    { key: 'cobertura_salud', label: '¿Tenés obra social o prepaga?', options: [['Sí', 'Sí, obra social o prepaga'], ['No', 'No, solo salud pública']] },
     { key: 'edad', label: 'Edad', hint: 'Ej. 25', min: ageRange[0], max: ageRange[1] },
     { key: 'nivel_educativo', label: 'Máximo nivel de estudios', options: [['Primario incompleto'], ['Primario completo'], ['Secundario incompleto'], ['Secundario completo'], ['Universitario incompleto', 'Terciario o universitario incompleto'], ['Universitario completo', 'Terciario o universitario completo'], ['Sin estudios']] },
     { key: 'sexo', label: 'Sexo', options: [['Masculino'], ['Femenino']] }
@@ -53,7 +53,7 @@ export const steps = [
     { key: 'cuenta_propia', label: '¿Trabajás por cuenta propia?', options: [['Sí', 'Sí, soy independiente'], ['No', 'No, trabajo para un empleador']] }
   ] },
   { title: 'Tu hogar', description: 'Indicá dónde vivís y en qué tipo de vivienda.', fields: [
-    { key: 'aglomerado', label: 'Ciudad o zona urbana (EPH)', options: cities },
+    { key: 'aglomerado', label: 'Ciudad o zona urbana', options: cities },
     { key: 'alquila', label: '¿Alquilás la vivienda donde vivís?', options: [['Sí'], ['No']] },
     { key: 'vive_depto', label: '¿Vivís en un departamento?', options: [['Sí'], ['No', 'No (casa u otro tipo de vivienda)']] }
   ] }

@@ -66,8 +66,14 @@ function fieldControl(field) {
   return label;
 }
 
+// Si escribe un correo, tiene que marcar la casilla: hasta entonces no se puede enviar.
+// Solo en el último paso: en los anteriores la casilla está oculta y, si fuera obligatoria, trabaría «Continuar».
 function syncConsent() {
-  byId('consent').required = byId('email').value.trim() !== '';
+  const needed = current === lastStep && byId('email').value.trim() !== '';
+  const missing = needed && !byId('consent').checked;
+  byId('consent').required = needed;
+  byId('consent-note').hidden = !missing;
+  byId('next').disabled = missing;
 }
 
 function render(focus = false) {
@@ -451,6 +457,7 @@ form.addEventListener('input', event => {
   if (answerKeys.has(name)) answers[name] = value;
   if (name === 'email') syncConsent();
 });
+byId('consent').addEventListener('change', syncConsent);
 byId('back').addEventListener('click', () => { current--; render(true); });
 form.addEventListener('submit', event => {
   event.preventDefault();
