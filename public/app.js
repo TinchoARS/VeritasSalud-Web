@@ -326,7 +326,7 @@ function showRecommendations({ recommendations, location, tier }) {
 }
 
 function showWaiting() {
-  showResult('PROCESANDO', 'Calculando tu orientación', 'Estamos analizando tus respuestas. Tarda unos segundos.', []);
+  showResult('PROCESANDO', 'Calculando tu orientación', 'Estamos buscando los mejores planes para vos.', []);
   byId('result').setAttribute('aria-busy', 'true');
 }
 
@@ -399,7 +399,7 @@ async function openLink(rawEmail) {
     return;
   }
   busy = true;
-  showResult('TUS PLANES', 'Buscando tus planes', 'Tarda unos segundos.', []);
+  showResult('TUS PLANES', 'Abriendo tu consulta', 'Estamos buscando los mejores planes para vos.', []);
   byId('result').setAttribute('aria-busy', 'true');
   try {
     const response = await fetch('/api/resultado', {
