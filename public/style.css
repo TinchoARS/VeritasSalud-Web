@@ -94,6 +94,20 @@ select{appearance:none;padding-right:36px;background-image:url("data:image/svg+x
 #recommended-plans .plan-source{margin-top:15px}
 .plan-source a{text-decoration:underline;text-underline-offset:3px}
 .plan-age{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-top:12px}
+.extras-picker{border:1px solid var(--line);border-radius:12px;padding:14px 16px 12px;margin:16px 0 0;background:#ffffff;min-width:0}
+.extras-picker legend{font-weight:650;padding:0 6px;margin-left:-6px}
+.extras-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.extra-option{display:inline-flex;align-items:center;gap:8px;font-weight:400;font-size:.875rem;padding:6px 12px;border:1px solid #aabfd6;border-radius:999px;min-height:44px;cursor:pointer;background:#ffffff}
+.extra-option input{width:18px;min-height:18px;height:18px;margin:0;padding:0;flex:none;accent-color:#285987;cursor:pointer}
+.extra-option:has(input:checked){border-color:#285987;background:#eaf3fc;font-weight:600}
+.extra-option:has(input:disabled){opacity:.5;cursor:not-allowed}
+.extra-option:has(input:focus-visible){outline:2px solid #285987;outline-offset:2px}
+#recommended-plans .extras-status{margin-top:12px;padding:8px 12px;border-left:3px solid #3472b5;background:#eaf3fc;color:var(--ink)}
+.extras-picker .text-button{margin-top:4px;padding-left:0}
+.plan-group h4{margin:22px 0 0;font-size:1rem}
+.plan-others{margin-top:14px}
+.plan-others summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
+#recommended-plans .plan-match{color:#285987;font-weight:600;font-size:.875rem;margin-top:6px}
 .how{display:grid;grid-template-columns:1fr 1.15fr;gap:7%;padding-block:61px 76px}
 .how h2{font-size:clamp(2.1rem,3.3vw,3rem)}
 details{border-bottom:1px solid var(--line);padding:15px 0}

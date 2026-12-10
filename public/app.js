@@ -1,4 +1,4 @@
-import { steps, fields, fieldLabel, validEmail } from './schema.js';
+import { steps, fields, fieldLabel, validEmail, extraGroup, extraAppliesAt } from './schema.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('profile');
@@ -147,7 +147,13 @@ function node(tag, content, className) {
   return element;
 }
 
-function planCard(plan) {
+const maxExtras = 3;
+
+function joinWords(items, last = 'y') {
+  return items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' ' + last + ' ' + items.at(-1);
+}
+
+function planCard(plan, matched = []) {
   const item = node('li', '', 'plan-card');
   const price = money.format(plan.minPrice);
   item.append(
@@ -156,6 +162,7 @@ function planCard(plan) {
     node('p', price + (plan.maxPrice > plan.minPrice ? ' a ' + money.format(plan.maxPrice) : ''), 'plan-price')
   );
   if (plan.copay) item.append(node('p', 'Puede incluir copagos', 'plan-detail'));
+  if (matched.length) item.append(node('p', 'Tiene ' + joinWords(matched), 'plan-match'));
   if (plan.extras.length) {
     const detail = node('details', '', 'plan-extras');
     const list = node('ul');
@@ -168,14 +175,61 @@ function planCard(plan) {
   return item;
 }
 
-function planList(options) {
+function extrasPicker(groups, onChange) {
+  const box = node('fieldset', '', 'extras-picker');
+  const choices = node('div', '', 'extras-options');
+  const status = node('p', '', 'plan-detail extras-status');
+  status.setAttribute('role', 'status');
+  status.hidden = true;
+  const inputs = groups.map(group => {
+    const label = node('label', '', 'extra-option');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = group;
+    label.append(input, node('span', group));
+    choices.append(label);
+    return input;
+  });
+  const clear = actionButton('Quitar selección', () => {
+    for (const input of inputs) input.checked = false;
+    sync();
+  }, true);
+  clear.hidden = true;
+
+  function sync() {
+    const count = inputs.filter(input => input.checked).length;
+    for (const input of inputs) input.disabled = !input.checked && count >= maxExtras;
+    clear.hidden = !count;
+    onChange();
+  }
+
+  choices.addEventListener('change', sync);
+  box.append(
+    node('legend', '¿Qué extras te importan?'),
+    node('p', 'Elegí hasta ' + maxExtras + ' y te mostramos primero los planes que los tienen.', 'plan-detail'),
+    choices, status, clear
+  );
+  return {
+    element: box,
+    selected: () => inputs.filter(input => input.checked).map(input => input.value),
+    say(text) {
+      status.textContent = text;
+      status.hidden = !text;
+    }
+  };
+}
+
+function planList(options, { tier, age, extraGroups = [] } = {}) {
   const orderLabel = node('label', 'Ordenar por');
   const order = node('select');
   const hint = node('p', '', 'plan-detail');
   hint.setAttribute('role', 'status');
   const controls = node('div', '', 'plan-sort');
-  const list = node('ul', '', 'plan-grid');
+  const results = node('div', '', 'plan-results');
+  const groupsOf = new Map(options.map(plan => [plan, new Set(plan.extras.filter(extra => extraAppliesAt(extra, age)).map(extraGroup))]));
+  const picker = Number(tier) === 3 && extraGroups.length ? extrasPicker(extraGroups, update) : null;
   let expanded = false;
+  let shown;
   order.append(...planOrders.map(({ label }, index) => new Option(label, index)));
   orderLabel.append(order);
   controls.append(orderLabel, hint);
@@ -183,25 +237,67 @@ function planList(options) {
   const more = actionButton('Ver ' + (options.length - 6) + ' más', () => {
     expanded = true;
     update();
-    const firstNewCard = list.children[6];
+    const firstNewCard = shown.children[6];
     firstNewCard.tabIndex = -1;
     firstNewCard.focus();
   }, true);
 
+  function grid(plans, matchesOf) {
+    const list = node('ul', '', 'plan-grid');
+    list.append(...plans.map(plan => planCard(plan, matchesOf ? matchesOf(plan) : [])));
+    return list;
+  }
+
   function update() {
     const { compare, hint: explanation } = planOrders[Number(order.value)];
-    const sorted = [...options].sort(compare);
-    list.replaceChildren(...(expanded ? sorted : sorted.slice(0, 6)).map(planCard));
-    more.hidden = expanded || options.length <= 6;
     hint.textContent = explanation;
+    const sorted = [...options].sort(compare);
+    const chosen = picker ? picker.selected() : [];
+    const matchesOf = plan => chosen.filter(group => groupsOf.get(plan).has(group));
+    const best = Math.max(0, ...sorted.map(plan => matchesOf(plan).length));
+
+    if (!chosen.length || !best) {
+      if (picker) picker.say(chosen.length ? 'Ninguno de tus planes incluye ' + joinWords(chosen, 'ni') + '. Te mostramos todos los planes.' : '');
+      shown = grid(expanded ? sorted : sorted.slice(0, 6));
+      more.hidden = expanded || sorted.length <= 6;
+      results.replaceChildren(shown, more);
+      return;
+    }
+
+    picker.say(best < chosen.length
+      ? 'Ningún plan tiene los ' + chosen.length + ' extras que elegiste. Estos son los que más se acercan.'
+      : 'Primero, los planes que tienen todo lo que elegiste.');
+    const parts = [];
+    for (let count = best; count >= 1; count--) {
+      const plans = sorted.filter(plan => matchesOf(plan).length === count);
+      if (!plans.length) continue;
+      const title = count === chosen.length
+        ? (count === 1 ? 'Tienen el extra que elegiste' : 'Tienen los ' + count + ' extras que elegiste')
+        : 'Tienen ' + count + ' de ' + chosen.length;
+      const group = node('section', '', 'plan-group');
+      group.append(node('h4', title + ' (' + plans.length + ')'), grid(plans, matchesOf));
+      parts.push(group);
+    }
+    const others = sorted.filter(plan => !matchesOf(plan).length);
+    if (others.length) {
+      const rest = node('details', '', 'plan-others');
+      rest.append(node('summary', 'Ver los otros ' + others.length + (others.length === 1 ? ' plan' : ' planes')));
+      const withoutInfo = others.filter(plan => !plan.extras.length).length;
+      if (withoutInfo) rest.append(node('p', withoutInfo === 1
+        ? 'Uno no informa sus extras en el catálogo: puede que tenga alguno.'
+        : withoutInfo + ' no informan sus extras en el catálogo: puede que tengan alguno.', 'plan-detail'));
+      rest.append(grid(others));
+      parts.push(rest);
+    }
+    results.replaceChildren(...parts);
   }
 
   order.addEventListener('change', update);
   update();
-  return [controls, list, more];
+  return [picker?.element, controls, results].filter(Boolean);
 }
 
-function showRecommendations({ recommendations, location }) {
+function showRecommendations({ recommendations, location, tier }) {
   if (!recommendations) return;
   const section = byId('recommended-plans');
   if (recommendations.state !== 'available' && recommendations.state !== 'empty') {
@@ -213,7 +309,7 @@ function showRecommendations({ recommendations, location }) {
   } else {
     const { options, age } = recommendations;
     section.append(node('p', [location, age + ' años', options.length + (options.length === 1 ? ' plan' : ' planes')].filter(Boolean).join(' · ')));
-    section.append(...planList(options));
+    section.append(...planList(options, { tier, age, extraGroups: recommendations.extraGroups }));
   }
   const period = String(recommendations.period);
   const reference = node('p', 'Valores de referencia para contratación directa, ' + month.format(new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(4)) - 1, 1))) + '. ', 'plan-source');

@@ -30,6 +30,7 @@ export default function handler(req, res) {
     return res.status(status).json({ error });
   }
   return res.json({
+    tier: opened.tier,
     location: cityName(opened.agglomeration),
     recommendations: recommend({ tier: opened.tier, agglomeration: opened.agglomeration }, opened.age)
   });
