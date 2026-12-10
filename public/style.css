@@ -105,6 +105,16 @@ footer{border-top:1px solid var(--line)}
 footer .wrap{display:flex;align-items:center;justify-content:space-between;padding-block:24px}
 footer .brand img{width:125px;height:auto}
 footer .wrap>span{gap:6px;color:var(--muted);font-size:.89rem}
+.faq p a,.contact p a,.legal a,.footer-link{text-decoration:underline;text-underline-offset:3px}
+.footer-link:hover{color:var(--ink)}
+.legal{max-width:780px;padding-block:56px 72px}
+.legal h1{font-size:clamp(2.6rem,5vw,3.6rem);margin:16px 0 10px}
+.legal h2{font-size:clamp(1.5rem,2.4vw,1.85rem);margin:38px 0 6px}
+.legal p,.legal li{color:var(--muted);max-width:68ch}
+.legal ul{padding-left:1.2em;margin:8px 0}
+.legal li{margin:6px 0}
+.legal strong{color:var(--ink);font-weight:650}
+.legal-date{font-size:.91rem}
 @media(max-width:800px){.wrap{width:90%}.hero{gap:4%;padding-block:40px}.hero-actions{gap:12px}.quiet{font-size:.84rem}h1{font-size:clamp(3.6rem,8vw,4.5rem)}.form-layout{grid-template-columns:190px 1fr}}
 @media(max-width:640px){
   .wrap{width:calc(100% - 32px)}

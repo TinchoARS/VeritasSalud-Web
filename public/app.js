@@ -242,7 +242,7 @@ function showFailure(message) {
 function showReady(result, savedEmail) {
   const notes = [];
   if (result.demo) notes.push('El servicio no está conectado: el Tier de este resultado es ilustrativo.');
-  if (savedEmail && !result.demo) notes.push('Guardamos tu correo junto con esta consulta.');
+  if (savedEmail && !result.demo) notes.push('Guardamos tu correo para enviarte las respuestas de esta consulta.');
   showResult(result.demo ? 'RESULTADO DE EJEMPLO' : '', 'Planes de prepaga recomendados', notes.join(' '), [actionButton('Iniciar otra consulta', restart)]);
   showRecommendations(result);
 }
