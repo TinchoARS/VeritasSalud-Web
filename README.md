@@ -14,7 +14,7 @@ Web del recomendador **Veritas Salud**: la persona completa el formulario y en u
 
 Si la persona deja su correo y marca el permiso, se guarda una fila en la planilla privada `Trama Salud - Consultas web` (Google Sheets): fecha, id de la consulta, correo, Tier, ciudad, edad y cobertura actual. La escribe n8n, o Make si la consulta fue por Make. Sin correo no se guarda nada. El correo nunca llega al Actor. El correo se usa solo para enviar las respuestas de la consulta (sin publicidad): así lo dicen la casilla de permiso, las preguntas frecuentes y la [política de privacidad](public/privacidad.html) (`/privacidad`). Si cambia el uso del correo o lo que se guarda, actualizá los tres textos.
 
-n8n manda las respuestas por correo después de guardar la fila: pide los planes a `GET /api/planes?tier=<1-3>&aglomerado=<código>&edad=<18-35>` (la misma función `recommend` que usa la consulta, con caché de una hora en la CDN) y envía el correo con la API de Gmail de la cuenta de Google de la planilla. Si la consulta la resolvió Make (n8n apagado), la fila se guarda pero no se manda el correo.
+La función de la consulta también manda las respuestas por correo (`lib/email.js`), así que funciona igual si la consulta la resolvió n8n o Make. Después de calcular los planes, si hay correo con permiso y está cargada `RESEND_API_KEY`, envía con la API de Resend los 10 planes más económicos (texto y HTML), con `Idempotency-Key` igual al id de la consulta. Espera hasta 6 s; si Resend falla o tarda, la persona igual ve su resultado y la API responde `emailSent: false`. La página dice "Te mandamos estas respuestas a tu correo" solo si salió. Sin la clave no se intenta enviar nada.
 
 El favicon es `public/assets/favicon.svg` (la V y la cruz del logo, en blanco sobre azul), con `public/favicon.ico` (16, 32 y 48 px) y `public/apple-touch-icon.png` (180 px) para los navegadores que no usan SVG. `vercel.json` tiene `cleanUrls`, así que `/privacidad` sirve `privacidad.html`.
 
@@ -43,12 +43,22 @@ Además, en el último paso hay un bloque opcional con correo y casilla de permi
 | --- | --- |
 | N8N_WEBHOOK_URL | URL pública del webhook de n8n. Es un secreto: quien la tenga puede correr el Actor |
 | MAKE_WEBHOOK_URL | URL del webhook del escenario de Make, el respaldo cuando n8n no responde. También es un secreto |
+| RESEND_API_KEY | Clave de la API de Resend para mandar las respuestas por correo. Es un secreto. Sin ella no se manda ningún correo |
+| EMAIL_FROM | Opcional. Remitente; por defecto `Veritas Salud <contacto@martinfradejas.work>`. El dominio tiene que estar verificado en Resend |
+| EMAIL_REPLY_TO | Opcional. Dirección para las respuestas; por defecto `contacto@martinfradejas.work` |
 
 - Con al menos una de las dos variables cargada, `GET /api/consulta` responde `{"mode":"live"}`.
 - Sin ninguna y fuera de producción (por ejemplo en local), la web entra en modo demo: muestra un resultado de ejemplo con Tier 2, marcado como tal. Sirve para trabajar el diseño sin gastar créditos de Make.
 - En producción sin ninguna de las dos, la API responde 503 y la página avisa que el servicio no está disponible.
 
-`vercel.json` le da a la función hasta 60 segundos; la consulta tarda unos 5 a 8.
+`vercel.json` le da a la función hasta 60 segundos; la consulta tarda unos 5 a 8, más hasta 6 del correo.
+
+Para activar el correo:
+
+1. Crear la cuenta de Resend y agregar el dominio `martinfradejas.work` (Domains → Add Domain). Resend da los registros DNS (DKIM en `resend._domainkey` y MX y SPF en `send`); se cargan en Cloudflare, a mano o con el botón de configuración automática. No tocan el SPF ni los MX de la raíz, que siguen con Cloudflare Email Routing.
+2. Cuando el dominio figure como verificado, crear una clave con permiso "Sending access" para ese dominio.
+3. Cargarla en Vercel: `vercel env add RESEND_API_KEY production` (pega la clave sin mostrarla) y volver a desplegar con `vercel deploy --prod`.
+4. Probar con una consulta que deje un correo propio.
 
 ## Errores
 
