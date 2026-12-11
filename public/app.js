@@ -1,4 +1,5 @@
 import { steps, fields, fieldLabel, validEmail, extraGroup, extraAppliesAt } from './schema.js';
+import { providerLogo, allProviderLogos } from './providers.js';
 
 const byId = id => document.getElementById(id);
 const form = byId('profile');
@@ -163,6 +164,16 @@ function joinWords(items, last = 'y') {
 function planCard(plan, matched = []) {
   const item = node('li', '', 'plan-card');
   const price = money.format(plan.minPrice);
+  const logo = providerLogo(plan.provider);
+  if (logo) {
+    const image = node('img', '', 'plan-logo');
+    image.src = logo.src;
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    item.classList.add('has-logo');
+    item.append(image);
+  }
   item.append(
     node('p', plan.provider, 'plan-provider'),
     node('h5', plan.name),
@@ -452,6 +463,32 @@ window.addEventListener('hashchange', () => {
   }
 });
 
+function heroLogos() {
+  const visual = byId('hero-logos');
+  if (!visual) return;
+  const logos = allProviderLogos();
+  const perLane = Math.ceil(logos.length / 2);
+  const wrap = node('div', '', 'logo-wrap');
+  visual.append(wrap);
+  logos.forEach((logo, index) => {
+    const lane = index < perLane ? 'a' : 'b';
+    const position = index % perLane;
+    ['', 'ghost-1', 'ghost-2'].forEach((ghost, trail) => {
+      const track = node('span', '', 'logo-track lane-' + lane);
+      track.style.setProperty('--slot', position);
+      track.style.setProperty('--trail', trail);
+      const chip = node('span', '', 'logo-chip' + (ghost ? ' ' + ghost : ''));
+      const image = node('img');
+      image.src = logo.src;
+      image.alt = '';
+      chip.append(image);
+      track.append(chip);
+      wrap.append(track);
+    });
+  });
+}
+
+heroLogos();
 render();
 if (resultToken) showLinkAccess();
 api().then(data => {
