@@ -22,7 +22,7 @@ El correo trae el botón "Ver todos tus planes": un enlace `/?resultado=<token>`
 
 El favicon es `public/assets/favicon.svg` (la V y la cruz del logo, en blanco sobre azul), con `public/favicon.ico` (16, 32 y 48 px) y `public/apple-touch-icon.png` (180 px) para los navegadores que no usan SVG. `vercel.json` tiene `cleanUrls`, así que `/privacidad` sirve `privacidad.html`.
 
-Los logos de las prepagas están en `public/assets/prepagas/` (PNG sin fondo de 80 px de alto, y Prevención Salud en SVG); `public/providers.js` asocia cada `provider` del catálogo a su logo. Se usan en la esquina de cada tarjeta de plan y en la animación de la portada (`#hero-logos`, armada por `heroLogos()` en `public/app.js`): dos filas de recuadros que bajan en escalera con una estela borrosa, solo en pantallas de 1100 px o más y quieta si el sistema pide reducir movimiento. Si se suma una prepaga al catálogo, agregá su logo y su fila en `providers.js`.
+Los logos de las prepagas están en `public/assets/prepagas/` (PNG sin fondo de 80 px de alto, y Prevención Salud en SVG); `public/providers.js` asocia cada `provider` del catálogo a su logo. Se usan en la esquina de cada tarjeta de plan y en la animación de la portada (`#hero-logos`, armada por `heroLogos()` en `public/app.js`): recuadros del mismo tamaño que pasan despacio de derecha a izquierda en 3 filas, en orden aleatorio y sin repetir un logo que ya está en pantalla. Solo se muestra en pantallas de 1100 px o más; si el sistema pide reducir movimiento, los recuadros quedan quietos. Si se suma una prepaga al catálogo, agregá su logo y su fila en `providers.js`.
 
 ## Campos del formulario
 

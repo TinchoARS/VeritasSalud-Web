@@ -463,29 +463,98 @@ window.addEventListener('hashchange', () => {
   }
 });
 
+const heroSize = [170, 76];
+const heroRows = 3;
+const heroRowHeight = 104;
+const heroSpeed = 28;
+const heroSpacing = 3000;
+const heroGap = 36;
+const heroStill = [[0, 0], [0.85, 0], [0.3, 1], [1, 1], [0.05, 2], [0.7, 2]];
+
+function shuffle(items) {
+  for (let index = items.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [items[index], items[other]] = [items[other], items[index]];
+  }
+  return items;
+}
+
+const randomItem = items => items[Math.floor(Math.random() * items.length)];
+
+function logoChip(visual, logo, size, row) {
+  const [width, height] = size;
+  const chip = node('span', '', 'logo-chip');
+  chip.style.width = width + 'px';
+  chip.style.height = height + 'px';
+  chip.style.top = row * heroRowHeight + (heroRowHeight - height) / 2 + Math.round(Math.random() * 12 - 6) + 'px';
+  const image = node('img');
+  image.src = logo.src;
+  image.alt = '';
+  chip.append(image);
+  visual.append(chip);
+  return chip;
+}
+
+function startLogoCarousel(visual) {
+  const logos = allProviderLogos();
+  const lastInRow = Array.from({ length: heroRows }, () => ({ at: -Infinity, width: 0 }));
+  const onScreen = new Set();
+  let bag = [];
+  let lastRow = -1;
+  const nextLogo = () => {
+    if (!bag.length) bag = shuffle([...logos]);
+    const index = bag.findIndex(logo => !onScreen.has(logo.src));
+    return index < 0 ? null : bag.splice(index, 1)[0];
+  };
+  const launch = (enteredAt, now) => {
+    const size = heroSize;
+    const free = [...lastInRow.keys()].filter(row => row !== lastRow && (enteredAt - lastInRow[row].at) * heroSpeed / 1000 >= lastInRow[row].width + heroGap);
+    const logo = free.length ? nextLogo() : null;
+    if (!logo) return;
+    const row = randomItem(free);
+    lastRow = row;
+    lastInRow[row] = { at: enteredAt, width: size[0] };
+    const chip = logoChip(visual, logo, size, row);
+    const travel = visual.clientWidth + size[0];
+    onScreen.add(logo.src);
+    const animation = chip.animate(
+      [{ transform: 'translateX(' + visual.clientWidth + 'px)' }, { transform: 'translateX(' + -size[0] + 'px)' }],
+      { duration: travel / heroSpeed * 1000, easing: 'linear' }
+    );
+    animation.currentTime = now - enteredAt;
+    animation.onfinish = () => {
+      chip.remove();
+      onScreen.delete(logo.src);
+    };
+  };
+  const now = performance.now();
+  for (let step = 8; step > 0; step--) launch(now - step * heroSpacing, now);
+  const schedule = () => setTimeout(() => {
+    launch(performance.now(), performance.now());
+    schedule();
+  }, heroSpacing * (0.85 + Math.random() * 0.3));
+  schedule();
+}
+
+function showStillLogos(visual) {
+  shuffle(allProviderLogos()).slice(0, heroStill.length).forEach((logo, index) => {
+    const [position, row] = heroStill[index];
+    const size = heroSize;
+    logoChip(visual, logo, size, row).style.left = Math.round(position * (visual.clientWidth - size[0])) + 'px';
+  });
+}
+
 function heroLogos() {
   const visual = byId('hero-logos');
   if (!visual) return;
-  const logos = allProviderLogos();
-  const perLane = Math.ceil(logos.length / 2);
-  const wrap = node('div', '', 'logo-wrap');
-  visual.append(wrap);
-  logos.forEach((logo, index) => {
-    const lane = index < perLane ? 'a' : 'b';
-    const position = index % perLane;
-    ['', 'ghost-1', 'ghost-2'].forEach((ghost, trail) => {
-      const track = node('span', '', 'logo-track lane-' + lane);
-      track.style.setProperty('--slot', position);
-      track.style.setProperty('--trail', trail);
-      const chip = node('span', '', 'logo-chip' + (ghost ? ' ' + ghost : ''));
-      const image = node('img');
-      image.src = logo.src;
-      image.alt = '';
-      chip.append(image);
-      track.append(chip);
-      wrap.append(track);
-    });
-  });
+  const wide = window.matchMedia('(min-width: 1100px)');
+  const begin = () => {
+    if (visual.childElementCount || !wide.matches) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !visual.animate) showStillLogos(visual);
+    else startLogoCarousel(visual);
+  };
+  begin();
+  wide.addEventListener('change', begin);
 }
 
 heroLogos();
