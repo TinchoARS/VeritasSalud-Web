@@ -15,7 +15,7 @@ a{text-decoration:none}
 .skip:focus{top:1rem}
 header{border-bottom:1px solid var(--line)}
 .header-inner,nav,.hero-actions,.quiet,.button,.brand,footer span,.eyebrow,.progress,.form-actions,.section-head{display:flex;align-items:center}
-.header-inner{height:78px;justify-content:space-between}
+.header-inner{height:90px;justify-content:space-between}
 .brand{display:inline-flex;align-items:center;line-height:1;flex:none}
 .brand img{display:block;width:155px;height:auto}
 nav{gap:32px;font-size:.91rem;font-weight:600}
@@ -188,7 +188,7 @@ footer .wrap>span{gap:6px;color:var(--muted);font-size:.89rem}
 @media(max-width:800px){.wrap{width:90%}.hero{gap:4%;padding-block:40px}.hero-actions{gap:12px}.quiet{font-size:.84rem}h1{font-size:clamp(3.6rem,8vw,4.5rem)}.form-layout{grid-template-columns:190px 1fr}}
 @media(max-width:640px){
   .wrap{width:calc(100% - 32px)}
-  .header-inner{min-height:64px;height:auto;gap:10px}
+  .header-inner{min-height:72px;height:auto;gap:10px;padding-block:4px}
   .brand{min-height:44px}
   .brand img{width:128px;height:auto}
   .nav-info{display:none}
