@@ -1,6 +1,6 @@
 # Veritas Salud (web)
 
-Web del recomendador **Veritas Salud**: la persona completa el formulario y en unos segundos ve los planes de prepaga recomendados en la misma página. Reemplaza a la app de AppSheet.
+Web del recomendador Veritas Salud: la persona completa el formulario y en unos segundos ve los planes de prepaga recomendados en la misma página. Reemplaza a la app de AppSheet.
 
 * **En vivo:** https://veritas-salud.vercel.app
 * **Modelo y Actor de Apify:** [TinchoARS/VeritasSalud](https://github.com/TinchoARS/VeritasSalud) ([`tinchoars/obrasocialapp`](https://apify.com/tinchoars/obrasocialapp))
@@ -12,20 +12,29 @@ Web del recomendador **Veritas Salud**: la persona completa el formulario y en u
 3. n8n o el escenario de Make `Veritas Salud - Web → Apify → respuesta` corren el Actor `tinchoars/obrasocialapp` en Apify y devuelven la predicción en la respuesta del webhook. Tarda unos 5 a 8 segundos.
 4. El Tier es el `segmento` que devuelve el Actor (1 a 3, según la probabilidad de ganar $1.000.000 o más: hasta 50 %, hasta 75 % o más de 75 %). La función lo cruza con el catálogo de planes (`lib/recommendations.js`) y devuelve los planes de ese nivel de precio para la ciudad y la edad.
 
-Si la persona deja su correo y marca el permiso, la propia web (`lib/db.js`) guarda la consulta en Supabase (proyecto `veritas-salud`, conectado a Vercel desde Storage: `SUPABASE_URL` y `SUPABASE_SECRET_KEY` llegan solas como variables). Tabla `consultas`: `id_consulta`, `fecha`, `tier` (nivel de precio recomendado, 1 a 3: sale de la probabilidad de ingreso alto que calcula el modelo; 1 si es ≤ 0,5, 2 hasta 0,75, 3 más), `ingreso_estimado` (la clase que predijo el modelo para el ingreso total individual mensual: «Menos de $1.000.000» o «$1.000.000 o más»), `ciudad`, `region`, `edad`, `cobertura`, `planes_disponibles`, `periodo_catalogo` y `duracion_seg` (segundos hasta tener el resultado). Tabla `contactos` (se une por `id_consulta`): `email`, `consentimiento_fecha`, `version_politica` (`privacyVersion` en `lib/db.js`; cambiala si cambia la política), `correo_enviado`, `error_envio` y `enlace_abierto_fecha` (la primera vez que se abre el enlace del correo; el token lleva el id de la consulta). **Todas las fechas están en hora de Argentina** (`timestamp` sin zona, que arma `argentinaTime()` en `lib/db.js`), sin fracciones de segundo. Quien pide la baja se borra entero (ver abajo). Las dos tablas tienen RLS y sin permisos para `anon`/`authenticated`: solo escribe la clave secreta del servidor. Si Supabase falla, la consulta sigue y el error queda en los logs de Vercel («Base de datos: …»). Sin correo no se guarda nada. n8n y Make ya no escriben en la planilla `Trama Salud - Consultas web`, que quedó como respaldo de lo anterior. El correo nunca llega al Actor. El correo se usa solo para enviar las respuestas de la consulta (sin publicidad): así lo dicen la casilla de permiso, las preguntas frecuentes y la [política de privacidad](public/privacidad.html) (`/privacidad`). Si cambia el uso del correo o lo que se guarda, actualizá los tres textos.
-
 ### Dónde se guardan las consultas
 
-- **Supabase**, proyecto `veritas-salud` (id `adqpdxavvoqipqmysuam`), plan gratis, región Washington (`us-east-1`, la misma en la que corren las funciones de Vercel). Se creó desde Vercel (**Storage → Create Database → Supabase**) y está conectado a este proyecto en Production y Preview, así que las variables `SUPABASE_*` y `POSTGRES_*` las carga Vercel y nadie las copia a mano.
-- **Para ver los datos**: [panel de Supabase](https://supabase.com/dashboard/project/adqpdxavvoqipqmysuam) → **Table Editor** (tablas `consultas` y `contactos`) o **SQL Editor**. También se llega desde Vercel: **Storage → veritas-salud → Open in Supabase**. Para ver cada consulta con su correo:
+Si la persona deja su correo y marca el permiso, la propia web (`lib/db.js`) guarda la consulta en Supabase. Sin correo no se guarda nada, y el correo nunca llega al Actor.
+
+- **Proyecto:** `veritas-salud` (id `adqpdxavvoqipqmysuam`), plan gratis, región Washington (`us-east-1`, la misma de las funciones de Vercel). Se creó desde Vercel (**Storage → Create Database → Supabase**) y está conectado a este proyecto en Production y Preview, así que Vercel carga solo las variables `SUPABASE_*` y `POSTGRES_*`.
+- **Tabla `consultas`:** `id_consulta`, `fecha`, `tier` (nivel de precio recomendado, de 1 a 3, que sale de la probabilidad de ingreso alto: 1 si es ≤ 0,5, 2 hasta 0,75 y 3 por encima), `ingreso_estimado` (la clase que predijo el modelo para el ingreso total individual mensual: «Menos de $1.000.000» o «$1.000.000 o más»), `ciudad`, `region`, `edad`, `cobertura`, `planes_disponibles`, `periodo_catalogo` y `duracion_seg` (segundos hasta tener el resultado).
+- **Tabla `contactos`** (se une por `id_consulta`): `email`, `consentimiento_fecha`, `version_politica` (`privacyVersion` en `lib/db.js`, que hay que cambiar si cambia la política), `correo_enviado`, `error_envio` y `enlace_abierto_fecha` (la primera vez que se abre el enlace del correo; el token lleva el id de la consulta).
+- Las fechas van en hora de Argentina y sin fracciones de segundo (`timestamp` sin zona, armado por `argentinaTime()` en `lib/db.js`).
+- Las dos tablas tienen RLS y ningún permiso para `anon` ni `authenticated`: solo escribe la clave secreta del servidor. Si Supabase falla, la consulta sigue y el error queda en los logs de Vercel («Base de datos: …»).
+- **Para ver los datos:** [panel de Supabase](https://supabase.com/dashboard/project/adqpdxavvoqipqmysuam) → **Table Editor** o **SQL Editor**, o desde Vercel en **Storage → veritas-salud → Open in Supabase**. Cada consulta con su correo:
 
   ```sql
   select * from consultas join contactos using (id_consulta) order by fecha desc;
   ```
 
-- **Para borrar a alguien que lo pide**: `delete from consultas where id_consulta in (select id_consulta from contactos where lower(email) = lower('correo@ejemplo.com'));` (borra también su fila de `contactos`).
-- El script que crea las tablas quedó guardado en el SQL Editor del proyecto. No usar `supabase-fulvous-horizon`: es la base de otro proyecto (brochure-zorba).
-- Plan gratis: 500 MB de base, sobra para este volumen. Supabase pausa los proyectos gratis después de una semana sin actividad; si pasa, se reactiva desde el panel (mientras tanto la web responde igual y los guardados fallan con un error en los logs).
+  Desde los resultados del SQL Editor, **Export → Download CSV** baja la tabla.
+- **Para borrar a alguien que lo pide:** `delete from consultas where id_consulta in (select id_consulta from contactos where lower(email) = lower('correo@ejemplo.com'));` (se lleva también su fila de `contactos`).
+- El script que crea las tablas quedó guardado en el SQL Editor del proyecto. `supabase-fulvous-horizon` es la base de otro proyecto (brochure-zorba) y no se usa acá.
+- El plan gratis tiene 500 MB, de sobra para este volumen. Supabase pausa los proyectos gratis después de una semana sin actividad; se reactivan desde el panel, y mientras tanto la web responde igual pero los guardados fallan con un error en los logs.
+
+El correo se usa solo para mandar las respuestas de la consulta, sin publicidad. Eso dicen la casilla de permiso, las preguntas frecuentes y la [política de privacidad](public/privacidad.html) (`/privacidad`); si cambia el uso del correo o lo que se guarda, hay que actualizar los tres textos. La planilla `Trama Salud - Consultas web`, donde se guardaba antes, ya no recibe filas.
+
+### Extras, correo y enlace
 
 Si el resultado es Tier 3, arriba de la lista aparece "¿Qué extras te importan?": casillas con los extras del catálogo para ese tier (`extraGroups`, de los más comunes a los menos) y un máximo de 3 elegidos. Los extras se agrupan por el nombre base (`extraGroup` en `public/schema.js`: "Ortodoncia (hasta 18 años)" cuenta como Ortodoncia) y no cuentan las variantes con un límite de edad que la persona ya pasó (`extraAppliesAt`). Con extras elegidos, se muestran los 5 planes que tienen más de los elegidos (a igual cantidad, en el orden elegido), cada uno con los extras que coinciden. Si ningún plan tiene alguno de los elegidos, la página lo avisa y muestra la lista de siempre. Todo pasa en el navegador: la selección no se guarda ni se manda.
 
@@ -42,7 +51,7 @@ Los logos de las prepagas están en `public/assets/prepagas/` (PNG sin fondo de 
 - **Público:** la portada, la pregunta frecuente "¿Para quién es?" y la descripción para buscadores dicen "jóvenes de 18 a 35 años ya incorporados al mercado laboral" (el modelo se entrenó con personas ocupadas). La etiqueta de arriba del título sigue siendo "PARA JÓVENES DE 18 A 35 AÑOS".
 - **Pestaña del navegador:** la portada dice solo "Veritas Salud". La política de privacidad y las notas del blog llevan su propio título seguido de "· Veritas Salud".
 - **Recorrido del formulario:** debajo de "Tu trabajo" aparece "Sobre tu ocupación principal" (`.step-label small`, oculto en celulares, donde los pasos van en una fila).
-- **Sin "orientación":** la sección de cómo funciona se titula "De tu perfil a tus planes."; la pregunta frecuente es "¿Dónde veo mi propuesta?"; mientras se calcula, la página muestra "Armando tu selección de planes"; y si falla, "No pudimos analizar tu perfil en este momento." (`api/consulta.js`).
+- **Resultado:** la sección de cómo funciona se titula "De tu perfil a tus planes."; la pregunta frecuente es "¿Dónde veo mi propuesta?"; mientras se calcula, la página muestra "Armando tu selección de planes"; y si falla, "No pudimos analizar tu perfil en este momento." (`api/consulta.js`).
 - **Encabezado:** 90 px de alto (72 px mínimo en celulares) para que la línea de abajo no toque el logo.
 
 ## Campos del formulario
@@ -73,7 +82,7 @@ Además, en el último paso hay un bloque opcional con correo y casilla de permi
 | EMAIL_REPLY_TO | Opcional. Dirección para las respuestas; por defecto `contacto@martinfradejas.work` |
 
 - Con al menos una de las dos variables cargada, `GET /api/consulta` responde `{"mode":"live"}`.
-- Sin ninguna y fuera de producción (por ejemplo en local), la web entra en modo demo: muestra un resultado de ejemplo con Tier 2, marcado como tal. Sirve para trabajar el diseño sin gastar créditos de Make.
+- Sin ninguna y fuera de producción (por ejemplo en local), la web entra en modo demo: muestra un resultado de ejemplo con Tier 2, marcado como tal. Así se puede trabajar el diseño sin gastar créditos de Make ni de Apify.
 - En producción sin ninguna de las dos, la API responde 503 y la página avisa que el servicio no está disponible.
 
 `vercel.json` le da a la función hasta 60 segundos; la consulta tarda unos 5 a 8, más hasta 6 del correo.
@@ -98,11 +107,11 @@ Para activar el correo:
 
 La web usa el catálogo `base.csv` (período 202608, 119 planes de 10 prepagas), con 32 columnas de aglomerados EPH, `rango_precio` y `puntos`. Para actualizar la copia que incluye Vercel, ejecutá `node scripts/import-plans.mjs <ruta-al-csv>` y volvé a desplegar. El importador toma el período más reciente del archivo y conserva todas las franjas de edad.
 
-`rango_precio` lo define quien arma el catálogo, por tarifa: 1 si vale menos de $200.000 y 2 si vale $200.000 o más (desde el 11/12/2026; antes era uno solo por plan y 9 planes mostraban tarifas del otro lado del corte). Un plan puede tener tarifas en los dos rangos: cada perfil ve solo las de su rango. `puntos` es la cantidad de extras del plan. El Tier 1 ve los planes de rango 1 (de entrada); los Tiers 2 y 3 ven los de rango 2 (intermedios), y el 3 además puede elegir los extras que le importan. La web cruza ese rango con el aglomerado que devuelve el Actor y con la edad del formulario. Si hay más de una tarifa del mismo plan para ese perfil, muestra el rango. Los importes son referencias históricas del período que se indica en pantalla. [Cuadros tarifarios de la Superintendencia de Servicios de Salud](https://www.argentina.gob.ar/node/470521)
+`rango_precio` lo define quien arma el catálogo, por tarifa: 1 si vale menos de $200.000 y 2 si vale $200.000 o más. Un plan puede tener tarifas en los dos rangos: cada perfil ve solo las de su rango. `puntos` es la cantidad de extras del plan. El Tier 1 ve los planes de rango 1 (de entrada); los Tiers 2 y 3 ven los de rango 2 (intermedios), y el 3 además puede elegir los extras que le importan. La web cruza ese rango con el aglomerado que devuelve el Actor y con la edad del formulario. Si hay más de una tarifa del mismo plan para ese perfil, muestra el rango. Los importes son referencias históricas del período que se indica en pantalla. [Cuadros tarifarios de la Superintendencia de Servicios de Salud](https://www.argentina.gob.ar/node/470521)
 
 ## Blog
 
-La portada tiene una sección **Blog** (`#blog`) con tarjetas que llevan a cada guía. Cada guía es una página estática en `public/blog/<slug>.html` (se abre como `/blog/<slug>`) con el mismo encabezado, pie y estilos que el resto del sitio, una invitación a hacer la consulta y los enlaces a las otras guías. Las imágenes están en `public/assets/blog/` en WebP, en dos anchos (720 y 1200 px) que el navegador elige con `srcset`.
+La portada tiene una sección Blog (`#blog`) con tarjetas que llevan a cada guía. Cada guía es una página estática en `public/blog/<slug>.html` (se abre como `/blog/<slug>`) con el mismo encabezado, pie y estilos que el resto del sitio, una invitación a hacer la consulta y los enlaces a las otras guías. Las imágenes están en `public/assets/blog/` en WebP, en dos anchos (720 y 1200 px) que el navegador elige con `srcset`.
 
 El texto sale del PDF editorial "Véritas Salud — Contenido Editorial del Blog". El PDF y las imágenes originales quedan en `contenido/`, que no se sube al repositorio ni a Vercel. Para sumar una guía, copiá una página de `public/blog/`, cambiá el contenido, el título y la descripción, y agregá su tarjeta en `public/index.html` y su enlace en "Seguí leyendo" de las otras guías.
 
@@ -113,4 +122,4 @@ npm install
 vercel dev
 ```
 
-Sin `MAKE_WEBHOOK_URL` la web arranca en modo demo. Para probar contra Make, cargala en `.env.local` (no se sube al repositorio).
+Sin `N8N_WEBHOOK_URL` ni `MAKE_WEBHOOK_URL` la web arranca en modo demo. Para probar contra n8n o Make, cargá la URL en `.env.local`, que no se sube al repositorio.

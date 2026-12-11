@@ -35,8 +35,6 @@ const cities = [
 
 export const ageRange = [18, 35];
 
-// Los extras del catálogo traen variantes («Ortodoncia (hasta 18 años)»): se agrupan por el nombre base
-// y no cuentan las que tienen un límite de edad que la persona ya pasó.
 export const extraGroup = extra => extra.replace(/\s*\(.*\)\s*$/, '');
 export const extraAppliesAt = (extra, age) => !(age > Number(/\(hasta (\d+) años\)/.exec(extra)?.[1] ?? Infinity));
 

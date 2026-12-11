@@ -68,8 +68,6 @@ function fieldControl(field) {
   return label;
 }
 
-// Si escribe un correo, tiene que marcar la casilla: hasta entonces no se puede enviar.
-// Solo en el último paso: en los anteriores la casilla está oculta y, si fuera obligatoria, trabaría «Continuar».
 function syncConsent() {
   const needed = current === lastStep && byId('email').value.trim() !== '';
   const missing = needed && !byId('consent').checked;
@@ -256,8 +254,6 @@ function planList(options, { tier, age, extraGroups = [] } = {}) {
     return list;
   }
 
-  // Cada orden muestra solo los primeros planes; con extras elegidos, los que más se acercan a esa elección
-  // (a igual cantidad de extras en común, desempata el orden elegido).
   function update() {
     const { compare, hint: explanation } = planOrders[Number(order.value)];
     const sorted = [...options].sort(compare);
@@ -331,7 +327,6 @@ function showReady(result, savedEmail) {
   showRecommendations(result);
 }
 
-// Los correos nuevos traen el enlace como ?resultado=<token>; los anteriores, como #resultado=<token>.
 function tokenFromUrl() {
   const token = new URLSearchParams(window.location.search).get('resultado') ?? /^#resultado=([^&]*)/.exec(window.location.hash)?.[1];
   return token && /^[A-Za-z0-9_-]{40,400}$/.test(token) ? token : null;

@@ -10,8 +10,6 @@ if (locations.length !== 32 || !('rango_precio' in rows[0]) || !('puntos' in row
 }
 
 const period = Math.max(...rows.map(row => Number(row.periodo)));
-// rango_precio lo calcula quien arma el catálogo, por tarifa: 1 si vale menos de $200.000, 2 si vale $200.000 o más.
-// Un mismo plan puede tener tarifas en los dos rangos (según la edad o la zona).
 const priceRanges = new Set([1, 2]);
 const target = new URL('../lib/plans.json', import.meta.url);
 const benefitLabels = {

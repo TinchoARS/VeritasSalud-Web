@@ -3,8 +3,6 @@ node_modules/
 .env*
 
 .vercel
-.env*
 *client_secret*.json
 
-# Material de origen del blog (PDF e imágenes originales): no se publica
 contenido/
