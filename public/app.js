@@ -463,13 +463,10 @@ window.addEventListener('hashchange', () => {
   }
 });
 
-const heroSize = [170, 76];
-const heroRows = 3;
-const heroRowHeight = 104;
-const heroSpeed = 28;
-const heroSpacing = 3000;
-const heroGap = 36;
-const heroStill = [[0, 0], [0.85, 0], [0.3, 1], [1, 1], [0.05, 2], [0.7, 2]];
+const heroLayouts = {
+  wide: { size: [170, 76], rows: 3, rowHeight: 104, speed: 28, spacing: 3000, gap: 36, still: [[0, 0], [0.85, 0], [0.3, 1], [1, 1], [0.05, 2], [0.7, 2]] },
+  narrow: { size: [120, 54], rows: 2, rowHeight: 70, speed: 24, spacing: 3200, gap: 26, still: [[0, 0], [0.62, 0], [0.3, 1], [0.95, 1]] }
+};
 
 function shuffle(items) {
   for (let index = items.length - 1; index > 0; index--) {
@@ -481,12 +478,13 @@ function shuffle(items) {
 
 const randomItem = items => items[Math.floor(Math.random() * items.length)];
 
-function logoChip(visual, logo, size, row) {
-  const [width, height] = size;
+function logoChip(visual, logo, layout, row) {
+  const [width, height] = layout.size;
   const chip = node('span', '', 'logo-chip');
   chip.style.width = width + 'px';
   chip.style.height = height + 'px';
-  chip.style.top = row * heroRowHeight + (heroRowHeight - height) / 2 + Math.round(Math.random() * 12 - 6) + 'px';
+  const wiggle = Math.floor((layout.rowHeight - height) / 2) - 2;
+  chip.style.top = row * layout.rowHeight + (layout.rowHeight - height) / 2 + Math.round((Math.random() * 2 - 1) * Math.min(6, wiggle)) + 'px';
   const image = node('img');
   image.src = logo.src;
   image.alt = '';
@@ -495,9 +493,10 @@ function logoChip(visual, logo, size, row) {
   return chip;
 }
 
-function startLogoCarousel(visual) {
+function startLogoCarousel(visual, layout, running) {
   const logos = allProviderLogos();
-  const lastInRow = Array.from({ length: heroRows }, () => ({ at: -Infinity, width: 0 }));
+  const width = layout.size[0];
+  const lastInRow = Array.from({ length: layout.rows }, () => ({ at: -Infinity }));
   const onScreen = new Set();
   let bag = [];
   let lastRow = -1;
@@ -507,19 +506,18 @@ function startLogoCarousel(visual) {
     return index < 0 ? null : bag.splice(index, 1)[0];
   };
   const launch = (enteredAt, now) => {
-    const size = heroSize;
-    const free = [...lastInRow.keys()].filter(row => row !== lastRow && (enteredAt - lastInRow[row].at) * heroSpeed / 1000 >= lastInRow[row].width + heroGap);
+    const free = [...lastInRow.keys()].filter(row => row !== lastRow && (enteredAt - lastInRow[row].at) * layout.speed / 1000 >= width + layout.gap);
     const logo = free.length ? nextLogo() : null;
     if (!logo) return;
     const row = randomItem(free);
     lastRow = row;
-    lastInRow[row] = { at: enteredAt, width: size[0] };
-    const chip = logoChip(visual, logo, size, row);
-    const travel = visual.clientWidth + size[0];
+    lastInRow[row] = { at: enteredAt };
+    const chip = logoChip(visual, logo, layout, row);
+    const span = visual.clientWidth;
     onScreen.add(logo.src);
     const animation = chip.animate(
-      [{ transform: 'translateX(' + visual.clientWidth + 'px)' }, { transform: 'translateX(' + -size[0] + 'px)' }],
-      { duration: travel / heroSpeed * 1000, easing: 'linear' }
+      [{ transform: 'translateX(' + span + 'px)' }, { transform: 'translateX(' + -width + 'px)' }],
+      { duration: (span + width) / layout.speed * 1000, easing: 'linear' }
     );
     animation.currentTime = now - enteredAt;
     animation.onfinish = () => {
@@ -528,19 +526,20 @@ function startLogoCarousel(visual) {
     };
   };
   const now = performance.now();
-  for (let step = 8; step > 0; step--) launch(now - step * heroSpacing, now);
+  const backlog = Math.ceil((visual.clientWidth + width) / layout.speed * 1000 / layout.spacing);
+  for (let step = backlog; step > 0; step--) launch(now - step * layout.spacing, now);
   const schedule = () => setTimeout(() => {
+    if (!running()) return;
     launch(performance.now(), performance.now());
     schedule();
-  }, heroSpacing * (0.85 + Math.random() * 0.3));
+  }, layout.spacing * (0.85 + Math.random() * 0.3));
   schedule();
 }
 
-function showStillLogos(visual) {
-  shuffle(allProviderLogos()).slice(0, heroStill.length).forEach((logo, index) => {
-    const [position, row] = heroStill[index];
-    const size = heroSize;
-    logoChip(visual, logo, size, row).style.left = Math.round(position * (visual.clientWidth - size[0])) + 'px';
+function showStillLogos(visual, layout) {
+  shuffle(allProviderLogos()).slice(0, layout.still.length).forEach((logo, index) => {
+    const [position, row] = layout.still[index];
+    logoChip(visual, logo, layout, row).style.left = Math.round(position * (visual.clientWidth - layout.size[0])) + 'px';
   });
 }
 
@@ -548,10 +547,14 @@ function heroLogos() {
   const visual = byId('hero-logos');
   if (!visual) return;
   const wide = window.matchMedia('(min-width: 1100px)');
+  let generation = 0;
   const begin = () => {
-    if (visual.childElementCount || !wide.matches) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !visual.animate) showStillLogos(visual);
-    else startLogoCarousel(visual);
+    const current = ++generation;
+    visual.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+    visual.replaceChildren();
+    const layout = wide.matches ? heroLayouts.wide : heroLayouts.narrow;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !visual.animate) showStillLogos(visual, layout);
+    else startLogoCarousel(visual, layout, () => current === generation);
   };
   begin();
   wide.addEventListener('change', begin);
