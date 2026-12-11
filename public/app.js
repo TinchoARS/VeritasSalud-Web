@@ -308,7 +308,7 @@ function showRecommendations({ recommendations, location, tier }) {
 }
 
 function showWaiting() {
-  showResult('PROCESANDO', 'Calculando tu orientación', 'Estamos buscando los mejores planes para vos.', []);
+  showResult('PROCESANDO', 'Calculando tu resultado', 'Estamos buscando los mejores planes para vos.', []);
   byId('result').setAttribute('aria-busy', 'true');
 }
 

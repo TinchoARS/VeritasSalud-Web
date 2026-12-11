@@ -98,6 +98,6 @@ export default async function handler(req, res) {
     return res.json({ ...shown, recommendations, emailSent: delivery.sent });
   } catch (error) {
     console.error('Consulta:', error.name, String(error.message).slice(0, 80));
-    return res.status(502).json({ error: 'No pudimos calcular tu orientación en este momento. Volvé a intentar en unos minutos.' });
+    return res.status(502).json({ error: 'No pudimos calcular tu resultado en este momento. Volvé a intentar en unos minutos.' });
   }
 }

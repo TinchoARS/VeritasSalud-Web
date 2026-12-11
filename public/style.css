@@ -54,6 +54,7 @@ aside{background:#f4f8fd;border-right:1px solid var(--line);padding:31px clamp(2
 ol{list-style:none;padding:0;margin:0}
 #steps li{display:flex;align-items:center;gap:13px;position:relative;color:#536a84;font-size:.95rem;font-weight:500}
 #steps li+li{margin-top:20px}
+.step-label small{display:block;margin-top:3px;color:#7a8ea5;font-size:.8rem;font-weight:500}
 #steps li+li:before{content:"";position:absolute;left:18px;top:-21px;height:21px;border-left:1px solid #c7d9eb}
 .step-icon{display:grid;place-items:center;border:1px solid #c7d9eb;border-radius:50%;width:38px;height:38px;background:#ffffff;flex:none}
 #steps li[aria-current]{color:var(--ink);font-weight:700}
@@ -206,6 +207,7 @@ footer .wrap>span{gap:6px;color:var(--muted);font-size:.89rem}
   .form-layout{display:block}
   aside{padding:11px 10px;border-right:0;border-bottom:1px solid var(--line)}
   .side-title{display:none}
+  .step-label small{display:none}
   #steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
   #steps li{justify-content:center;gap:5px;font-size:.8125rem;line-height:1.25}
   #steps li+li{margin:0}
