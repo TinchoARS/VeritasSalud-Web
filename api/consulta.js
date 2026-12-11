@@ -4,9 +4,10 @@ import { buildAnswers, validEmail, cityName } from '../public/schema.js';
 import { recommend, validAge } from '../lib/recommendations.js';
 import { emailConfigured, resultLinkUrl, sendResultsEmail } from '../lib/email.js';
 import { resultLinksConfigured, sealResult } from '../lib/result-link.js';
-import { privacyVersion, saveConsultation } from '../lib/db.js';
+import { argentinaTime, privacyVersion, saveConsultation } from '../lib/db.js';
 
 const functionBudget = 58000;
+const incomeLabels = { 1: 'Menos de $1.000.000', 2: '$1.000.000 o más' };
 const emailTimeout = 6000;
 
 const demoAllowed = () => process.env.VERCEL_ENV !== 'production';
@@ -38,24 +39,23 @@ async function sendEmail(id, to, result, recommendations, started) {
 }
 
 function saveRecord({ id, email, answers, result, recommendations, predictionMs, delivery }) {
+  const now = argentinaTime();
   return saveConsultation({
     id_consulta: id,
-    segmento: result.tier,
-    clase_ingreso: [1, 2].includes(result.details?.incomeClass) ? result.details.incomeClass : null,
-    probabilidad_clase_2: result.details?.probability ?? null,
-    aglomerado: result.agglomeration,
-    aglomerado_nombre: result.location,
+    fecha: now,
+    tier: result.tier,
+    ingreso_estimado: incomeLabels[result.details?.incomeClass] ?? null,
+    ciudad: result.location,
     region: result.details?.region ?? null,
     edad: validAge(answers.edad),
     cobertura: answers.cobertura_salud === 'Sí' ? 'Con cobertura' : 'Sin cobertura',
-    version_modelo: result.details?.modelVersion ?? null,
-    orquestador: result.via ?? null,
-    duracion_ms: predictionMs,
     planes_disponibles: recommendations.options?.length ?? 0,
-    periodo_catalogo: recommendations.period ?? null
+    periodo_catalogo: recommendations.period ?? null,
+    duracion_seg: Math.round(predictionMs / 100) / 10
   }, {
     id_consulta: id,
     email,
+    consentimiento_fecha: now,
     version_politica: privacyVersion,
     correo_enviado: delivery.sent,
     error_envio: delivery.error
@@ -94,7 +94,7 @@ export default async function handler(req, res) {
     const recommendations = recommend(result, validAge(answers.edad));
     const delivery = email && !result.demo ? await sendEmail(id, email, result, recommendations, started) : { sent: false };
     if (email && !result.demo) await saveRecord({ id, email, answers, result, recommendations, predictionMs, delivery });
-    const { details, via, ...shown } = result;
+    const { details, ...shown } = result;
     return res.json({ ...shown, recommendations, emailSent: delivery.sent });
   } catch (error) {
     console.error('Consulta:', error.name, String(error.message).slice(0, 80));
