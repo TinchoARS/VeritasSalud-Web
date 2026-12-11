@@ -1,6 +1,7 @@
 import { recommend } from '../lib/recommendations.js';
 import { openResult, resultLinksConfigured } from '../lib/result-link.js';
 import { cityName, validEmail } from '../public/schema.js';
+import { markLinkOpened } from '../lib/db.js';
 
 const problems = {
   invalid: [404, 'Este enlace no es válido. Hacé una consulta nueva para ver tus planes.'],
@@ -8,7 +9,7 @@ const problems = {
   email: [403, 'Ese correo no coincide con el del enlace. Escribí el correo al que te llegó.']
 };
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -29,6 +30,7 @@ export default function handler(req, res) {
     const [status, error] = problems[opened.status];
     return res.status(status).json({ error });
   }
+  await markLinkOpened(opened.id);
   return res.json({
     tier: opened.tier,
     location: cityName(opened.agglomeration),

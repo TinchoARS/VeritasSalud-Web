@@ -4,6 +4,7 @@ import { buildAnswers, validEmail, cityName } from '../public/schema.js';
 import { recommend, validAge } from '../lib/recommendations.js';
 import { emailConfigured, resultLinkUrl, sendResultsEmail } from '../lib/email.js';
 import { resultLinksConfigured, sealResult } from '../lib/result-link.js';
+import { privacyVersion, saveConsultation } from '../lib/db.js';
 
 const functionBudget = 58000;
 const emailTimeout = 6000;
@@ -17,21 +18,48 @@ function mode() {
 
 async function sendEmail(id, to, result, recommendations, started) {
   const timeout = Math.min(emailTimeout, functionBudget - (Date.now() - started));
-  if (!emailConfigured() || !['available', 'empty'].includes(recommendations.state) || timeout < 1500) return false;
+  if (!emailConfigured()) return { sent: false, error: 'Correo no configurado' };
+  if (!['available', 'empty'].includes(recommendations.state)) return { sent: false, error: 'Sin planes para enviar' };
+  if (timeout < 1500) return { sent: false, error: 'Sin tiempo para enviar' };
   try {
     const sealed = resultLinksConfigured() && recommendations.state === 'available'
-      ? sealResult({ tier: result.tier, agglomeration: result.agglomeration, age: recommendations.age, email: to })
+      ? sealResult({ id, tier: result.tier, agglomeration: result.agglomeration, age: recommendations.age, email: to })
       : null;
     await sendResultsEmail({
       id, to, location: result.location, recommendations,
       link: sealed ? resultLinkUrl(sealed.token) : null, linkExpires: sealed?.expires
     }, timeout);
     console.log('Respuestas enviadas por correo');
-    return true;
+    return { sent: true, error: null };
   } catch (error) {
     console.error('Correo:', error.name, String(error.message).slice(0, 80));
-    return false;
+    return { sent: false, error: error.name === 'TimeoutError' ? 'Tiempo agotado' : 'Error del envío' };
   }
+}
+
+function saveRecord({ id, email, answers, result, recommendations, predictionMs, delivery }) {
+  return saveConsultation({
+    id_consulta: id,
+    segmento: result.tier,
+    clase_ingreso: [1, 2].includes(result.details?.incomeClass) ? result.details.incomeClass : null,
+    probabilidad_clase_2: result.details?.probability ?? null,
+    aglomerado: result.agglomeration,
+    aglomerado_nombre: result.location,
+    region: result.details?.region ?? null,
+    edad: validAge(answers.edad),
+    cobertura: answers.cobertura_salud === 'Sí' ? 'Con cobertura' : 'Sin cobertura',
+    version_modelo: result.details?.modelVersion ?? null,
+    orquestador: result.via ?? null,
+    duracion_ms: predictionMs,
+    planes_disponibles: recommendations.options?.length ?? 0,
+    periodo_catalogo: recommendations.period ?? null
+  }, {
+    id_consulta: id,
+    email,
+    version_politica: privacyVersion,
+    correo_enviado: delivery.sent,
+    error_envio: delivery.error
+  });
 }
 
 function demoPrediction(answers) {
@@ -62,9 +90,12 @@ export default async function handler(req, res) {
     const id = 'web-' + randomUUID();
     const result = mode() === 'demo' ? demoPrediction(answers) : await predict(id, answers, email);
     if (result.status === 'invalid') return res.status(422).json(result);
+    const predictionMs = Date.now() - started;
     const recommendations = recommend(result, validAge(answers.edad));
-    const emailSent = email && !result.demo ? await sendEmail(id, email, result, recommendations, started) : false;
-    return res.json({ ...result, recommendations, emailSent });
+    const delivery = email && !result.demo ? await sendEmail(id, email, result, recommendations, started) : { sent: false };
+    if (email && !result.demo) await saveRecord({ id, email, answers, result, recommendations, predictionMs, delivery });
+    const { details, via, ...shown } = result;
+    return res.json({ ...shown, recommendations, emailSent: delivery.sent });
   } catch (error) {
     console.error('Consulta:', error.name, String(error.message).slice(0, 80));
     return res.status(502).json({ error: 'No pudimos calcular tu orientación en este momento. Volvé a intentar en unos minutos.' });
