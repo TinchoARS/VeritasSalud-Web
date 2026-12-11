@@ -108,6 +108,7 @@ function actionButton(title, callback, secondary = false) {
 
 function showResult(label, title, body, actions, focus = true) {
   form.hidden = true;
+  form.closest('.form-layout').classList.add('finished');
   byId('result').hidden = false;
   byId('result-label').textContent = label;
   byId('result-label').hidden = !label;
@@ -135,6 +136,7 @@ function focusHeading(id) {
 function showForm(step) {
   current = step;
   form.hidden = false;
+  form.closest('.form-layout').classList.remove('finished');
   byId('result').hidden = true;
   render(true);
 }
@@ -296,7 +298,19 @@ function comparisonTable(plans) {
   table.append(headSection, body);
   const scroll = node('div', '', 'compare-scroll');
   scroll.append(table);
-  return scroll;
+  const frame = node('div', '', 'compare-frame');
+  frame.append(scroll);
+  const swipe = node('p', 'Deslizá la tabla hacia el costado para ver todos los planes.', 'compare-swipe');
+  swipe.hidden = true;
+  const check = () => {
+    const hidden = scroll.scrollWidth - scroll.clientWidth;
+    swipe.hidden = hidden <= 2;
+    frame.classList.toggle('more-right', hidden - scroll.scrollLeft > 2);
+  };
+  scroll.addEventListener('scroll', check, { passive: true });
+  new ResizeObserver(check).observe(scroll);
+  requestAnimationFrame(check);
+  return [swipe, frame];
 }
 
 function planList(options, { tier, age, extraGroups = [] } = {}) {
@@ -362,10 +376,10 @@ function planList(options, { tier, age, extraGroups = [] } = {}) {
     }, true);
     const message = count === 1
       ? 'Elegiste 1 plan. Marcá otro para comparar.'
-      : count + ' planes elegidos' + (count === maxCompared ? ' (máximo ' + maxCompared + ')' : '') + '.';
-    const actions = [node('p', message, 'compare-count')];
+      : count === maxCompared ? 'Llegaste al máximo de ' + maxCompared + ' planes.' : 'Podés sumar un plan más.';
+    const actions = [node('p', message, count === 1 ? 'compare-count' : 'compare-count compare-count-extra')];
     if (count >= 2) {
-      const open = actionButton(comparing ? 'Ver comparación' : 'Comparar', () => {
+      const open = actionButton(comparing ? 'Ver comparación' : 'Comparar ' + count + ' planes', () => {
         comparing = true;
         refreshComparison();
         panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -384,7 +398,7 @@ function planList(options, { tier, age, extraGroups = [] } = {}) {
     }, true);
     const header = node('div', '', 'compare-head');
     header.append(node('h4', 'Comparación de ' + count + ' planes'), close);
-    panel.replaceChildren(header, comparisonTable([...chosenPlans]));
+    panel.replaceChildren(header, ...comparisonTable([...chosenPlans]));
   }
 
   function grid(plans, matchesOf) {
@@ -634,7 +648,8 @@ window.addEventListener('hashchange', () => {
 
 const heroLayouts = {
   wide: { size: [170, 76], rows: 3, rowHeight: 104, speed: 28, spacing: 3000, gap: 36, still: [[0, 0], [0.85, 0], [0.3, 1], [1, 1], [0.05, 2], [0.7, 2]] },
-  narrow: { size: [120, 54], rows: 2, rowHeight: 70, speed: 24, spacing: 3200, gap: 26, still: [[0, 0], [0.62, 0], [0.3, 1], [0.95, 1]] }
+  narrow: { size: [120, 54], rows: 2, rowHeight: 70, speed: 24, spacing: 3200, gap: 26, still: [[0, 0], [0.62, 0], [0.3, 1], [0.95, 1]] },
+  phone: { size: [108, 48], rows: 1, rowHeight: 60, speed: 24, spacing: 2600, gap: 22, still: [[0, 0], [0.5, 0], [1, 0]] }
 };
 
 function shuffle(items) {
@@ -675,7 +690,7 @@ function startLogoCarousel(visual, layout, running) {
     return index < 0 ? null : bag.splice(index, 1)[0];
   };
   const launch = (enteredAt, now) => {
-    const free = [...lastInRow.keys()].filter(row => row !== lastRow && (enteredAt - lastInRow[row].at) * layout.speed / 1000 >= width + layout.gap);
+    const free = [...lastInRow.keys()].filter(row => (layout.rows === 1 || row !== lastRow) && (enteredAt - lastInRow[row].at) * layout.speed / 1000 >= width + layout.gap);
     const logo = free.length ? nextLogo() : null;
     if (!logo) return;
     const row = randomItem(free);
@@ -716,17 +731,19 @@ function heroLogos() {
   const visual = byId('hero-logos');
   if (!visual) return;
   const wide = window.matchMedia('(min-width: 1100px)');
+  const phone = window.matchMedia('(max-width: 640px)');
   let generation = 0;
   const begin = () => {
     const current = ++generation;
     visual.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
     visual.replaceChildren();
-    const layout = wide.matches ? heroLayouts.wide : heroLayouts.narrow;
+    const layout = wide.matches ? heroLayouts.wide : phone.matches ? heroLayouts.phone : heroLayouts.narrow;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !visual.animate) showStillLogos(visual, layout);
     else startLogoCarousel(visual, layout, () => current === generation);
   };
   begin();
   wide.addEventListener('change', begin);
+  phone.addEventListener('change', begin);
 }
 
 heroLogos();
