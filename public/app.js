@@ -14,15 +14,15 @@ const month = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric',
 const byPrice = (a, b) => a.minPrice - b.minPrice;
 const shownPlans = 5;
 const planOrders = [
-  { label: 'Precio más bajo', hint: 'Los 5 planes con la tarifa de referencia más baja.', compare: byPrice },
+  { label: 'Precio más bajo', criterion: 'con la tarifa de referencia más baja', compare: byPrice },
   {
     label: 'Calidad-precio',
-    hint: 'Los 5 planes con más extras informados por cada $100.000 de tarifa de referencia.',
+    criterion: 'con más extras informados por cada $100.000 de tarifa de referencia',
     compare: (a, b) => b.extras.length * a.minPrice - a.extras.length * b.minPrice || byPrice(a, b)
   },
   {
     label: 'Mayor cantidad de extras',
-    hint: 'Los 5 planes con más extras informados en el catálogo.',
+    criterion: 'con más extras informados en el catálogo',
     compare: (a, b) => b.extras.length - a.extras.length || byPrice(a, b)
   }
 ];
@@ -159,25 +159,38 @@ function joinWords(items, last = 'y') {
   return items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' ' + last + ' ' + items.at(-1);
 }
 
-function planCard(plan, matched = []) {
+function copayText(plan) {
+  return plan.copay ? 'Puede incluir copagos' : 'Sin copagos informados';
+}
+
+function priceText(plan) {
+  return money.format(plan.minPrice) + (plan.maxPrice > plan.minPrice ? ' a ' + money.format(plan.maxPrice) : '');
+}
+
+function logoImage(provider) {
+  const logo = providerLogo(provider);
+  if (!logo) return null;
+  const image = node('img', '', 'plan-logo');
+  image.src = logo.src;
+  image.alt = '';
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  return image;
+}
+
+function planCard(plan, { matched = [], toggle = null } = {}) {
   const item = node('li', '', 'plan-card');
-  const price = money.format(plan.minPrice);
-  const logo = providerLogo(plan.provider);
+  const logo = logoImage(plan.provider);
   if (logo) {
-    const image = node('img', '', 'plan-logo');
-    image.src = logo.src;
-    image.alt = '';
-    image.loading = 'lazy';
-    image.decoding = 'async';
     item.classList.add('has-logo');
-    item.append(image);
+    item.append(logo);
   }
   item.append(
     node('p', plan.provider, 'plan-provider'),
     node('h5', plan.name),
-    node('p', price + (plan.maxPrice > plan.minPrice ? ' a ' + money.format(plan.maxPrice) : ''), 'plan-price')
+    node('p', priceText(plan), 'plan-price'),
+    node('p', copayText(plan), plan.copay ? 'plan-detail' : 'plan-detail plan-no-copay')
   );
-  if (plan.copay) item.append(node('p', 'Puede incluir copagos', 'plan-detail'));
   if (matched.length) item.append(node('p', 'Tiene ' + joinWords(matched), 'plan-match'));
   if (plan.extras.length) {
     const detail = node('details', '', 'plan-extras');
@@ -188,6 +201,7 @@ function planCard(plan, matched = []) {
   } else {
     item.append(node('p', 'Sin extras informados', 'plan-detail plan-extras-empty'));
   }
+  if (toggle) item.append(toggle(plan));
   return item;
 }
 
@@ -235,50 +249,197 @@ function extrasPicker(groups, onChange) {
   };
 }
 
+const maxCompared = 3;
+const copayFilters = [
+  { keeps: () => true, phrase: 'de tu perfil' },
+  { keeps: plan => !plan.copay, phrase: 'sin copagos informados' }
+];
+
+function comparisonTable(plans) {
+  const table = node('table', '', 'compare-table');
+  const head = node('tr');
+  head.append(node('th', 'Plan'));
+  for (const plan of plans) {
+    const cell = node('th');
+    cell.scope = 'col';
+    const logo = logoImage(plan.provider);
+    if (logo) cell.append(logo);
+    cell.append(node('span', plan.provider, 'compare-provider'), node('span', plan.name, 'compare-name'));
+    head.append(cell);
+  }
+  const extras = [...new Set(plans.flatMap(plan => plan.extras))]
+    .map(extra => [extra, plans.filter(plan => plan.extras.includes(extra)).length])
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'))
+    .map(([extra]) => extra);
+  const rows = [
+    ['Cuota de referencia', plan => priceText(plan)],
+    ['Copagos', plan => copayText(plan)],
+    ['Extras informados', plan => String(plan.extras.length)],
+    ...extras.map(extra => [extra, plan => plan.extras.includes(extra) ? '✓' : '—', true])
+  ];
+  const body = node('tbody');
+  for (const [title, value, mark] of rows) {
+    const row = node('tr', '', mark ? 'compare-extra' : '');
+    const header = node('th', title);
+    header.scope = 'row';
+    row.append(header);
+    for (const plan of plans) {
+      const text = value(plan);
+      const cell = node('td', text, text === '✓' ? 'compare-yes' : text === '—' ? 'compare-no' : '');
+      if (mark) cell.setAttribute('aria-label', text === '✓' ? 'Incluido' : 'No informado');
+      row.append(cell);
+    }
+    body.append(row);
+  }
+  const headSection = node('thead');
+  headSection.append(head);
+  table.append(headSection, body);
+  const scroll = node('div', '', 'compare-scroll');
+  scroll.append(table);
+  return scroll;
+}
+
 function planList(options, { tier, age, extraGroups = [] } = {}) {
   const orderLabel = node('label', 'Ordenar por');
   const order = node('select');
-  const hint = node('p', '', 'plan-detail');
+  const withoutCopay = options.filter(copayFilters[1].keeps).length;
+  const copayLabel = node('label', '', 'copay-switch');
+  const copayFilter = document.createElement('input');
+  copayFilter.type = 'checkbox';
+  copayFilter.setAttribute('role', 'switch');
+  const hint = node('p', '', 'plan-detail plan-hint');
   hint.setAttribute('role', 'status');
   const controls = node('div', '', 'plan-sort');
   const results = node('div', '', 'plan-results');
+  const bar = node('div', '', 'compare-bar');
+  bar.hidden = true;
+  const panel = node('section', '', 'plan-compare');
+  panel.hidden = true;
+  panel.setAttribute('aria-label', 'Comparación de planes');
   const groupsOf = new Map(options.map(plan => [plan, new Set(plan.extras.filter(extra => extraAppliesAt(extra, age)).map(extraGroup))]));
   const picker = Number(tier) === 3 && extraGroups.length ? extrasPicker(extraGroups, update) : null;
+  const chosenPlans = new Set();
+  let expanded = false;
+  let comparing = false;
+  const more = options.length > shownPlans ? actionButton('', () => {
+    expanded = !expanded;
+    update();
+    if (!expanded) controls.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, true) : null;
+  if (more) more.classList.add('plan-more');
   order.append(...planOrders.map(({ label }, index) => new Option(label, index)));
+  copayLabel.hidden = !withoutCopay || withoutCopay === options.length;
   orderLabel.append(order);
-  controls.append(orderLabel, hint);
+  copayLabel.append(copayFilter, node('span', 'Solo sin copagos informados (' + withoutCopay + ')'));
+  controls.append(orderLabel, copayLabel, hint);
+
+  function toggle(plan) {
+    const label = node('label', '', 'compare-toggle');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = chosenPlans.has(plan);
+    input.disabled = !input.checked && chosenPlans.size >= maxCompared;
+    input.addEventListener('change', () => {
+      if (input.checked) chosenPlans.add(plan);
+      else chosenPlans.delete(plan);
+      refreshComparison();
+    });
+    label.append(input, node('span', 'Comparar'));
+    return label;
+  }
+
+  function refreshComparison() {
+    for (const input of results.querySelectorAll('.compare-toggle input')) {
+      input.disabled = !input.checked && chosenPlans.size >= maxCompared;
+    }
+    const count = chosenPlans.size;
+    bar.hidden = !count;
+    if (count < 2) comparing = false;
+    const clear = actionButton('Quitar selección', () => {
+      chosenPlans.clear();
+      for (const input of results.querySelectorAll('.compare-toggle input')) input.checked = false;
+      refreshComparison();
+    }, true);
+    const message = count === 1
+      ? 'Elegiste 1 plan. Marcá otro para comparar.'
+      : count + ' planes elegidos' + (count === maxCompared ? ' (máximo ' + maxCompared + ')' : '') + '.';
+    const actions = [node('p', message, 'compare-count')];
+    if (count >= 2) {
+      const open = actionButton(comparing ? 'Ver comparación' : 'Comparar', () => {
+        comparing = true;
+        refreshComparison();
+        panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
+      open.classList.add('compare-open');
+      actions.push(open);
+    }
+    actions.push(clear);
+    bar.replaceChildren(...actions);
+    panel.hidden = !comparing;
+    if (!comparing) return panel.replaceChildren();
+    const close = actionButton('Cerrar comparación', () => {
+      comparing = false;
+      refreshComparison();
+      controls.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, true);
+    const header = node('div', '', 'compare-head');
+    header.append(node('h4', 'Comparación de ' + count + ' planes'), close);
+    panel.replaceChildren(header, comparisonTable([...chosenPlans]));
+  }
 
   function grid(plans, matchesOf) {
     const list = node('ul', '', 'plan-grid');
-    list.append(...plans.map(plan => planCard(plan, matchesOf ? matchesOf(plan) : [])));
+    list.append(...plans.map(plan => planCard(plan, { matched: matchesOf ? matchesOf(plan) : [], toggle })));
     return list;
   }
 
   function update() {
-    const { compare, hint: explanation } = planOrders[Number(order.value)];
-    const sorted = [...options].sort(compare);
+    const { compare, criterion, label } = planOrders[Number(order.value)];
+    const filtered = copayFilter.checked;
+    const filter = copayFilters[filtered ? 1 : 0];
+    const sorted = options.filter(filter.keeps).sort(compare);
+    const limit = expanded ? sorted.length : shownPlans;
+    if (more) {
+      more.hidden = sorted.length <= shownPlans;
+      more.textContent = expanded ? 'Ver solo ' + shownPlans : 'Ver los ' + sorted.length + ' planes';
+      more.setAttribute('aria-expanded', String(expanded));
+    }
     const chosen = picker ? picker.selected() : [];
     const matchesOf = plan => chosen.filter(group => groupsOf.get(plan).has(group));
     const best = Math.max(0, ...sorted.map(plan => matchesOf(plan).length));
 
+    if (!sorted.length) {
+      hint.textContent = '';
+      if (picker) picker.say('');
+      results.replaceChildren(node('p', 'Ningún plan de tu perfil figura sin copagos informados.', 'plan-empty'));
+      refreshComparison();
+      return;
+    }
+
     if (!chosen.length || !best) {
-      hint.textContent = explanation;
-      if (picker) picker.say(chosen.length ? 'Ninguno de tus planes incluye ' + joinWords(chosen, 'ni') + '. Te mostramos los ' + Math.min(shownPlans, sorted.length) + ' primeros según el orden elegido.' : '');
-      results.replaceChildren(grid(sorted.slice(0, shownPlans)));
+      const shown = Math.min(limit, sorted.length);
+      if (expanded) hint.textContent = 'Los ' + sorted.length + ' planes ' + filter.phrase + ', ordenados por «' + label + '».';
+      else if (filtered && sorted.length <= shownPlans) hint.textContent = 'Solo ' + (sorted.length === 1 ? '1 plan ' : sorted.length + ' planes ') + filter.phrase + ' para tu perfil.';
+      else hint.textContent = (shown === 1 ? 'El plan ' : 'Los ' + shown + ' planes ') + (filtered ? filter.phrase + ' ' : '') + criterion + '.';
+      if (picker) picker.say(chosen.length ? 'Ninguno de tus planes incluye ' + joinWords(chosen, 'ni') + '. Te mostramos los ' + shown + ' primeros según el orden elegido.' : '');
+      results.replaceChildren(grid(sorted.slice(0, limit)));
+      refreshComparison();
       return;
     }
 
     const closest = [...sorted].sort((a, b) => matchesOf(b).length - matchesOf(a).length);
-    hint.textContent = 'Los ' + Math.min(shownPlans, closest.length) + ' planes más cercanos a los extras que elegiste. A igual cantidad de extras, según «' + planOrders[Number(order.value)].label + '».';
+    hint.textContent = 'Los ' + Math.min(limit, closest.length) + ' planes ' + (filtered ? filter.phrase + ' ' : '') + 'más cercanos a los extras que elegiste. A igual cantidad de extras, según «' + label + '».';
     picker.say(best < chosen.length
       ? 'Ningún plan tiene los ' + chosen.length + ' extras que elegiste. Estos son los que más se acercan.'
       : 'Primero, los planes que tienen todo lo que elegiste.');
-    results.replaceChildren(grid(closest.slice(0, shownPlans), matchesOf));
+    results.replaceChildren(grid(closest.slice(0, limit), matchesOf));
+    refreshComparison();
   }
 
   order.addEventListener('change', update);
+  copayFilter.addEventListener('change', update);
   update();
-  return [picker?.element, controls, results].filter(Boolean);
+  return { elements: [picker?.element, controls, results, bar, panel].filter(Boolean), more };
 }
 
 function showRecommendations({ recommendations, location, tier }) {
@@ -288,19 +449,32 @@ function showRecommendations({ recommendations, location, tier }) {
     section.append(node('p', 'No pudimos buscar planes para esta consulta. Iniciá otra para volver a intentar.'));
     return;
   }
+  const period = String(recommendations.period);
+  const periodName = month.format(new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(4)) - 1, 1)));
+  let more = null;
   if (recommendations.state === 'empty') {
     section.append(node('p', 'No encontramos planes recomendados para tu perfil' + (location ? ' en ' + location : '') + '.'));
   } else {
     const { options, age } = recommendations;
-    section.append(node('p', [location, age + ' años', options.length + (options.length === 1 ? ' plan disponible' : ' planes disponibles')].filter(Boolean).join(' · ')));
-    section.append(...planList(options, { tier, age, extraGroups: recommendations.extraGroups }));
+    section.append(
+      node('p', [location, age + ' años', options.length + (options.length === 1 ? ' plan disponible' : ' planes disponibles')].filter(Boolean).join(' · ')),
+      node('p', 'Contratación directa · ' + periodName, 'plan-terms')
+    );
+    const list = planList(options, { tier, age, extraGroups: recommendations.extraGroups });
+    section.append(...list.elements);
+    more = list.more;
   }
-  const period = String(recommendations.period);
-  const reference = node('p', 'Valores de referencia para contratación directa, ' + month.format(new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(4)) - 1, 1))) + '. ', 'plan-source');
+  const reference = node('p', 'Valores de referencia para contratación directa, ' + periodName + '. ', 'plan-source');
   const source = node('a', 'Consultar tarifas actualizadas');
   source.href = 'https://www.argentina.gob.ar/node/470521';
   reference.append(source);
-  section.append(reference);
+  if (!more) {
+    section.append(reference);
+    return;
+  }
+  const footer = node('div', '', 'plan-footer');
+  footer.append(reference, more);
+  section.append(footer);
 }
 
 function showWaiting() {
